@@ -4,168 +4,128 @@
 > **Institución:** Universidad Nacional Jorge Basadre Grohmann (UNJBG)  
 > **Escuela Profesional:** Ingeniería en Informática y Sistemas (ESIS)  
 > **Semestre Académico:** 2026-II  
-> **Arquitectura:** Desacoplada (Frontend React SPA + Backend PHP 8 con PDO + Base de Datos MySQL 8.0 InnoDB)  
-> **Estado del Proyecto:** 100% Operativo y Validado
+> **Arquitectura:** Desacoplada (Frontend React 19 SPA + Backend PHP 8 puro con PDO + Base de Datos MySQL 8.0 InnoDB)  
+> **Estado del Proyecto:** Completo, Auditado y Verificado (Fases 1–5)
 
 ---
 
 ## 1. CUMPLIMIENTO RIGUROSO DE LA RÚBRICA DE EVALUACIÓN
 
-El proyecto ha sido estructurado para satisfacer al 100% cada uno de los criterios exigidos en la rúbrica docente:
+El proyecto ha sido estructurado y auditado para satisfacer cada uno de los criterios exigidos en la rúbrica docente:
 
 | Criterio / Ítem de Rúbrica | Puntuación | Estado | Evidencia y Justificación Técnica en el Repositorio |
 | :--- | :---: | :---: | :--- |
-| **Punto 1: Base de Datos Relacional en 3FN** | **15 pts** | **Cumplido** | [database/01_schema.sql](database/01_schema.sql) y [database/database_completo.sql](database/database_completo.sql).<br>• 18 tablas estrictamente normalizadas en Tercera Forma Normal (3FN).<br>• Motor `InnoDB` con integridad referencial (`FOREIGN KEY ON DELETE RESTRICT`).<br>• Juego de caracteres `utf8mb4` e índices optimizados en campos de búsqueda. |
-| **Manejo de Concurrencia y Bloqueo Pesimista** | *(Incluido en BD)* | **Cumplido** | [database/02_stored_procedures.sql](database/02_stored_procedures.sql) (`sp_matricular_curso`).<br>• Implementación de `SELECT vacantes_disponibles FROM seccion WHERE id_seccion = ? FOR UPDATE` dentro de una transacción ACID (`START TRANSACTION ... COMMIT / ROLLBACK`), garantizando que dos alumnos jamás tomen el último cupo simultáneamente. |
-| **Procedimientos Almacenados y Funciones** | *(Incluido en BD)* | **Cumplido** | • **5 Stored Procedures:** `sp_determinar_limite_creditos`, `sp_matricular_curso`, `sp_desmatricular_curso`, `sp_confirmar_matricula` y `sp_cancelar_reserva_timeout`.<br>• **3 Funciones deterministas:** `fn_validar_cronograma`, `fn_validar_cruces_horario` (detección de solapes) y `fn_validar_requisitos_completos` ([database/03_functions.sql](database/03_functions.sql)). |
-| **Vistas Consolidadas** | *(Incluido en BD)* | **Cumplido** | [database/04_views.sql](database/04_views.sql).<br>• `vw_ficha_matricula`: Consolida datos del alumno, escuela, asignaturas, horarios y código de verificación.<br>• `vw_catalogo_oferta_academica`: Catálogo de cursos con vacantes en tiempo real. |
-| **Punto 2: Archivo de Pruebas en Texto Plano (.txt)** | **Requisito Obligatorio** | **Cumplido** | [database/pruebas_mysql.txt](database/pruebas_mysql.txt).<br>• Archivo de texto plano con **9 casos de prueba ejecutables paso a paso**, que demuestran validaciones de cronograma, cruce de horarios, cálculo de créditos, concurrencia y confirmación inmutable. |
-| **Diccionario de Datos y Modelo E-R** | **Requisito Técnico** | **Cumplido** | [DOCUMENTACION_BD.md](DOCUMENTACION_BD.md).<br>• 18 tablas detalladas en formato: *Nombre del Atributo*, *Tipo de Dato*, *Claves*, *Nulabilidad* y *Descripción/Propósito*.<br>• Matriz de 23 relaciones foráneas.<br>• Diagrama Entidad-Relación completo en Mermaid bajo estándar 3FN. |
-| **Restricción Tecnológica (Sin Frameworks en Backend)** | **Requisito Obligatorio** | **Cumplido** | Backend desarrollado en **PHP 8 estructurado con PDO** (Cero Laravel, Cero Symfony, Cero ORMs pesados). Patrón Singleton de conexión en [backend/config/database.php](backend/config/database.php) y micro-controladores atómicos REST. |
-| **Diagramas de Casos de Uso y Secuencia** | **Documentación UML** | **Cumplido** | Carpetas [diagramas/casos-de-uso/](diagramas/casos-de-uso/) y [diagramas/secuencia/](diagramas/secuencia/) con archivos fuente PlantUML (`.puml`) e imágenes `.png` renderizadas en alta resolución. |
+| **Punto 1: Base de Datos Relacional en 3FN** | **15 pts** | **Cumplido** | [database/01_schema.sql](database/01_schema.sql) y [database/database_completo.sql](database/database_completo.sql).<br>• **19 tablas** normalizadas en 3FN (18 entidades de dominio + `auditoria_matricula`).<br>• Motor `InnoDB` con integridad referencial (`FOREIGN KEY ON DELETE RESTRICT/CASCADE/SET NULL`).<br>• Juego de caracteres `utf8mb4_unicode_ci` e índices optimizados. |
+| **Manejo de Concurrencia y Bloqueo Pesimista** | *(Incluido en BD)* | **Cumplido** | [database/03_stored_procedures.sql](database/03_stored_procedures.sql) (`sp_matricular_curso`, `sp_desmatricular_curso`, `sp_ingresar_cola_virtual`).<br>• Implementación de `SELECT ... FOR UPDATE` dentro de transacciones ACID (`START TRANSACTION ... COMMIT / ROLLBACK`), garantizando que dos alumnos jamás tomen el último cupo simultáneamente. |
+| **Procedimientos Almacenados (Transaccionales + CRUD), Funciones y Triggers** | *(Incluido en BD)* | **Cumplido** | • **3 Funciones:** `fn_validar_cronograma`, `fn_validar_cruces_horario`, `fn_validar_requisitos_completos` ([database/02_functions.sql](database/02_functions.sql)).<br>• **19 Stored Procedures:** 5 transaccionales, 3 operativos y 11 CRUD maestros ([database/03_stored_procedures.sql](database/03_stored_procedures.sql)).<br>• **9 Triggers:** inmutabilidad de matrícula confirmada, protección de `detalle_matricula`, validación de vacantes/horarios y bitácora en `auditoria_matricula` ([database/04_triggers.sql](database/04_triggers.sql)). |
+| **Vistas Operativas y Reportes para Sustentación** | *(Incluido en BD)* | **Cumplido** | [database/05_views.sql](database/05_views.sql).<br>• **2 Vistas operativas:** `vw_ficha_matricula` y `vw_catalogo_oferta_academica`.<br>• **6 Vistas de reporte:** `vw_reporte_matriculados_curso`, `vw_reporte_vacantes_disponibles`, `vw_reporte_pagos_recaudacion`, `vw_reporte_condicion_academica`, `vw_reporte_portafolio_ingresantes` y `vw_reporte_carga_docente`. |
+| **Punto 2: Archivo de Pruebas en Texto Plano (.txt)** | **Requisito Obligatorio** | **Cumplido** | [database/pruebas_mysql.txt](database/pruebas_mysql.txt).<br>• Archivo de texto plano con **13 casos de prueba ejecutables** paso a paso (funciones, SPs transaccionales, pago obligatorio, triggers, CRUD y 6 reportes). |
+| **Diccionario de Datos y Modelo Relacional** | **Requisito Técnico** | **Cumplido** | [DOCUMENTACION_BD.md](DOCUMENTACION_BD.md) y [modelo_relacional.pdf](modelo_relacional.pdf).<br>• 19 tablas detalladas (*Atributo, Tipo, Claves, Nulabilidad, Propósito*), 25 relaciones foráneas, diagrama ER Mermaid y modelo relacional. |
+| **Restricción Tecnológica (Sin Frameworks / Sin ORM)** | **Requisito Obligatorio** | **Cumplido** | Backend desarrollado en **PHP 8 puro con PDO** (cero Laravel, cero Symfony, cero Eloquent/Doctrine). Patrón Singleton en [backend/config/database.php](backend/config/database.php). |
+| **Diagramas de Casos de Uso y Secuencia** | **Documentación UML** | **Cumplido** | Carpetas [diagramas/casos-de-uso/](diagramas/casos-de-uso/) y [diagramas/secuencia/](diagramas/secuencia/) con fuentes `.puml` e imágenes `.png`. |
 
 ---
 
 ## 2. LA APLICACIÓN WEB: QUÉ TIENE Y QUÉ PUEDE HACER
 
-La solución es una plataforma web completa tipo **SPA (Single Page Application)** construida con **React + Vite** en el frontend y **PHP 8 + PDO** en el backend.
+La solución es una plataforma web tipo **SPA (Single Page Application)** construida con **React 19 + Vite** en el frontend y **PHP 8 + PDO** en el backend.
 
-### 2.1. Módulos y Capacidades del Sistema:
+### 2.1. Módulos y Capacidades del Sistema
 
-1. **Módulo de Autenticación y Control de Acceso ([api/auth/login.php](backend/api/auth/login.php)):**
-   * Validación segura de credenciales contra contraseñas encriptadas mediante `password_verify()`.
-   * Validación automática de **cronograma universitario** mediante la función MySQL `fn_validar_cronograma`. Si el estudiante intenta acceder antes o después de su rango de fecha/hora, el sistema le deniega el ingreso.
-   * Emisión de un **Token de Sesión firmado con HMAC-SHA256** para autorizar las peticiones subsecuentes.
-   * Opción de recuperación de contraseña simulada mediante verificación de código y correo institucional.
+1. **Módulo de Autenticación y Control de Acceso ([api/auth/](backend/api/auth/)):**
+   * Validación estricta de credenciales mediante `password_verify()` contra hashes Bcrypt almacenados en MySQL.
+   * Validación automática de **cronograma universitario** mediante la función MySQL `fn_validar_cronograma`.
+   * Emisión de **Token de Sesión HMAC-SHA256** con expiración (2 horas) y revocación real en el servidor al cerrar sesión (`logout.php`).
+   * Flujo de recuperación de contraseña en 2 pasos (`recuperar.php`): solicitud de token temporal HMAC (15 min) y actualización real de `password_hash`.
 
 2. **Módulo de Portafolio de Requisitos de Admisión ([api/portafolio/](backend/api/portafolio/)):**
-   * **Detección inteligente de condición:** Si el alumno autenticado es *ingresante*, el sistema lo desvía obligatoriamente a la pantalla de portafolio.
-   * **Carga de 4 documentos obligatorios:**
-     1. Constancia Oficial de Ingreso
-     2. Documento Nacional de Identidad (DNI)
-     3. Fotografía para Carné Universitario
-     4. Constancia de Examen de Salud Preventivo
-   * **Validación de archivos:** Filtra extensiones permitidas (**JPG, JPEG, PNG**) y restringe el tamaño a un máximo de **2 MB** por documento.
-   * **Bloqueo estricto:** El botón para continuar a la sala de espera permanece deshabilitado hasta que los 4 documentos hayan sido entregados.
+   * **Detección inteligente de condición:** Si el alumno autenticado es *ingresante*, el sistema lo desvía obligatoriamente al Portafolio de Admisión.
+   * **Carga y reemplazo de 4 documentos obligatorios:** Constancia Oficial de Ingreso, DNI (*imagen visible de ambas caras*), Fotografía para Carné Universitario y Constancia de Examen de Salud.
+   * **Validación de seguridad:** Verifica extensión (`jpg`, `jpeg`, `png`), MIME real (`finfo_file` + `getimagesize`), tamaño máximo de **2 MB** y registra vía `sp_registrar_documento_portafolio`.
+   * **Bloqueo estricto:** El botón para continuar a la cola virtual permanece deshabilitado hasta completar los 4 documentos (`ENTREGADO` o `VALIDADO`).
 
 3. **Módulo de Sala de Espera Virtual (Cola Concurrente) ([api/cola/](backend/api/cola/)):**
-   * Regula el tráfico simultáneo de estudiantes para evitar sobrecargas del servidor universitario.
-   * Asignación de posición correlativa en fila.
-   * **Mecanismo de Polling:** El cliente consulta automáticamente el estado cada 5 segundos.
-   * **Habilitación de turno y temporizador de 5 minutos (300 segundos):** Cuando el turno se activa, el estudiante visualiza una tarjeta verde interactiva y al ingresar a la selección de asignaturas se activa un temporizador regresivo visible en el encabezado.
-   * **Cancelación por Timeout:** Si transcurren los 5 minutos sin confirmar, el endpoint `api/matricula/timeout.php` libera automáticamente cualquier cupo reservado provisionalmente.
+   * Regula el tráfico simultáneo asignando ticket correlativo mediante `sp_ingresar_cola_virtual`.
+   * **Mecanismo de Polling (5 s):** Muestra anillo circular de turno, turno en atención actual, barra de progreso, personas delante y tarjeta de posición (`X de Y`).
+   * **Temporizador sincronizado (5 minutos / 300 segundos):** `CountdownTimer.jsx` sincroniza el tiempo restante con el servidor al montar y persiste en `localStorage` para evitar reinicios al recargar.
+   * **Cancelación automática por Timeout:** Al expirar los 5 minutos, `posicion.php` y `timeout.php` invocan `sp_cancelar_reserva_timeout` para liberar las vacantes reservadas.
 
 4. **Módulo de Asignaturas y Cálculo Dinámico de Créditos ([api/matricula/](backend/api/matricula/)):**
-   * Ejecuta el procedimiento almacenado `sp_determinar_limite_creditos`, clasificando al alumno en:
-     * **Alumno Observado/Especial (PPA < 12.0):** Restringido a un tope de **11 créditos**.
-     * **Alumno Regular (12.0 $\le$ PPA < 14.0):** Bolsa estándar de 12 a **23 créditos**.
-     * **Alumno Destacado (PPA $\ge$ 14.0):** Bolsa ampliada de hasta **28 créditos** con autorización para adelantar materias de semestres superiores.
-   * Catálogo de asignaturas con desglose por secciones: **Grupo A (Turno MAÑANA)** y **Grupo B (Turno TARDE)**.
-   * Monitoreo en tiempo real de vacantes disponibles.
+   * Ejecuta `sp_determinar_limite_creditos`, clasificando al alumno según su promedio ponderado:
+     * **Especial (`PPA < 11.00`):** de 1 a **11 créditos**.
+     * **Regular (`11.00 <= PPA < 14.00`):** de 12 a **23 créditos**.
+     * **Destacado (`PPA >= 14.00`):** de 12 a **28 créditos**, habilitando además el adelanto de cursos de ciclos superiores (`IS-601`).
+   * Catálogo consultado directamente desde la vista `vw_catalogo_oferta_academica` con secciones **Grupo A (MAÑANA)** y **Grupo B (TARDE)** y vacantes en tiempo real.
 
-5. **Módulo de Reserva Concurrente con Bloqueo Pesimista ([api/matricula/agregar_curso.php](backend/api/matricula/agregar_curso.php)):**
-   * Al hacer clic en *"Matricular"* en una sección, el backend invoca el SP `sp_matricular_curso`.
-   * El SP bloquea la fila de la sección con `SELECT ... FOR UPDATE`, descuenta la vacante de forma atómica y registra el detalle de matrícula.
-   * **Retiro voluntario:** El alumno puede retirar cualquier curso de su proforma; el SP `sp_desmatricular_curso` restituye la vacante inmediatamente al stock general.
+5. **Módulo de Reserva Concurrente con Bloqueo Pesimista ([agregar_curso.php](backend/api/matricula/agregar_curso.php), [retirar_curso.php](backend/api/matricula/retirar_curso.php)):**
+   * Invoca `sp_matricular_curso` (`SELECT ... FOR UPDATE` sobre `seccion`), verifica vacantes, valida restricción de adelanto y suma créditos.
+   * El retiro de cursos invoca `sp_desmatricular_curso`, restituyendo inmediatamente la vacante.
 
-6. **Módulo de Horario Semanal y Detección de Cruces ([src/components/ScheduleGrid.jsx](frontend/src/components/ScheduleGrid.jsx)):**
-   * Matriz visual de Lunes a Sábado (de 08:00 a 19:00 horas).
-   * Colorea cada curso seleccionado de forma diferenciada.
-   * **Alerta en Rojo de Cruce de Horario:** La función de base de datos `fn_validar_cruces_horario` detecta si dos asignaturas solapan sus horas en el mismo día; en caso de cruce, las celdas afectadas parpadean en rojo y se bloquea la confirmación.
+6. **Módulo de Horario Semanal y Detección de Cruces ([ScheduleGrid.jsx](frontend/src/components/ScheduleGrid.jsx)):**
+   * Matriz visual de Lunes a Sábado (`08:00` a `18:00`).
+   * La función `fn_validar_cruces_horario` detecta solapamientos de horas; en caso de conflicto, resalta las celdas en rojo y bloquea el botón de confirmación.
 
-7. **Módulo de Liquidación, Confirmación e Inmutabilidad ([api/matricula/confirmar.php](backend/api/matricula/confirmar.php)):**
-   * Valida que el estudiante cumpla el mínimo de créditos, no exceda su límite máximo, no tenga cruces de horario y registre el comprobante de pago por derecho de matrícula.
-   * Transiciona la matrícula de estado `PROFORMA` a **`CONFIRMADA`**.
-   * **Candado de Inmutabilidad:** Establece `es_editable = FALSE`, imposibilitando cualquier alteración posterior de los cursos matriculados.
+7. **Módulo de Liquidación, Confirmación e Inmutabilidad ([confirmar.php](backend/api/matricula/confirmar.php)):**
+   * `proforma.php` consulta el estado real del pago en `pago_matricula` (`PAGADO` / `EXONERADO` / `PENDIENTE`).
+   * `sp_confirmar_matricula` valida créditos mínimos, cero cruces y pago obligatorio validado (`402` si está pendiente), transiciona a `CONFIRMADA`, establece `es_editable = FALSE` (reforzado por triggers) y registra el evento en `auditoria_matricula`.
 
-8. **Módulo de Ficha Oficial de Matrícula en PDF ([api/reportes/generar_ficha.php](backend/api/reportes/generar_ficha.php)):**
-   * Genera el documento oficial universitario con membrete institucional de la UNJBG, datos del alumno, código de verificación hash único, tabla de asignaturas inscritas con grupos y horarios, créditos totales y firmas de registro.
-   * Dispone de impresión directa y descarga en PDF mediante la API nativa de impresión del navegador.
+8. **Módulo de Ficha Oficial y Reportes Académicos ([generar_ficha.php](backend/api/reportes/generar_ficha.php), [estadisticas.php](backend/api/reportes/estadisticas.php), [ReportesModal.jsx](frontend/src/components/ReportesModal.jsx)):**
+   * `generar_ficha.php` exige token válido (`verificar_token(true)`), pertenencia del estudiante y estado `CONFIRMADA`, renderizando la Ficha Oficial imprimible a PDF con código **QR SVG** determinístico generado desde el hash SHA-256.
+   * Desde el botón **Reportes** en el `Navbar`, `ReportesModal.jsx` consulta `estadisticas.php` y muestra en tiempo real las **6 vistas de reporte SQL** con KPIs globales.
 
 ---
 
 ## 3. GUÍA PASO A PASO PARA LA DEMOSTRACIÓN (SUSTENTACIÓN ANTE EL DOCENTE)
 
-Sigue esta secuencia para demostrar el 100% de los requerimientos en menos de 4 minutos:
+Secuencia recomendada con cuentas y asignaturas reales cargadas en `database/06_seeds.sql` (contraseña para todas: `123456`):
 
-```
-[ PASO 1: Ingresante Bloqueado ] ➔ [ PASO 2: Sala de Espera y Regular ] ➔ [ PASO 3: Cruce de Horarios ] ➔ [ PASO 4: Destacado (28 cr.) ] ➔ [ PASO 5: Confirmación e Impresión PDF ]
+```text
+[ PASO 1: Ingresante Bloqueado ] ➔ [ PASO 2: Regular y Adelanto ] ➔ [ PASO 3: Destacado y Cruce ] ➔ [ PASO 4: Especial y Pago ] ➔ [ PASO 5: Confirmación, Ficha QR y Reportes ]
 ```
 
-### Escenario 1: Demostrar control de ingresantes y portafolio
-1. En la pantalla de Login, haz clic en el botón de acceso rápido **Carlos Mendoza** (`2026-119001` / contraseña `123456`).
+### Escenario 1: Control de Ingresantes y Portafolio
+1. En la pantalla de Login, selecciona el acceso rápido **2026-119001** (*Juan Carlos Pérez Condori* / `123456`).
 2. Presiona **"Ingresar a Matrícula"**.
-3. **Explicación al docente:**  
-   *«Profesor, el sistema detectó que es un alumno ingresante (`es_ingresante = TRUE`). En lugar de permitirle matricularse, lo desvía obligatoriamente al Portafolio de Admisión. El botón inferior dice 'Acceso Bloqueado' porque aún tiene 0 de 4 documentos entregados».*
-4. Adjunta cualquier imagen JPG/PNG en los 4 casilleros (Constancia de Ingreso, DNI, Foto y Examen de Salud).
-5. Observa cómo el contador cambia a `4 de 4 entregados` y el botón se transforma en color verde: **"Continuar a Cola Virtual ➔"**.
+3. **Explicación al docente:** *«El sistema detecta `es_ingresante = TRUE` y lo desvía al Portafolio de Admisión. El acceso a cola está bloqueado porque tiene 0 de 4 documentos entregados».*
+4. Adjunta 4 imágenes JPG/PNG (hasta 2 MB) en Constancia de Ingreso, DNI, Foto y Examen de Salud; el botón cambia a **"Continuar a Cola Virtual ➔"**.
 
-### Escenario 2: Demostrar la Sala de Espera Virtual y Alumno Regular
-1. Cierra sesión e ingresa con **Kevin Arnold** (`2023-119010` / contraseña `123456`).
-2. Al ingresar, se observa la **Sala de Espera Virtual** regulando el acceso correlativo mediante sondeo automático cada 5 segundos.
-3. Se habilita el turno con la tarjeta verde: **"¡ES TU TURNO DE MATRÍCULA! - TURNO ACTIVO #01"**.
-4. Haz clic en **"Ingresar a Selección de Cursos ➔"**.
-5. **Explicación al docente:**  
-   *«Se ha activado el temporizador regresivo de 5 minutos en el Navbar superior. Este estudiante tiene condición REGULAR (PPA 13.50), por lo que el SP en MySQL le asignó un tope de 23 créditos».*
+### Escenario 2: Sala de Espera Virtual, Alumno Regular y Bloqueo de Adelanto
+1. Cierra sesión e ingresa con **2023-119010** (*Kevin Arnold Mamani Ticona* / `123456`).
+2. Observa la **Sala de Espera Virtual** (anillo de turno, turno en atención, personas delante y polling cada 5 s) y haz clic en **"Ingresar a Selección de Cursos"**.
+3. **Explicación al docente:** *«Kevin tiene condición REGULAR (PPA 13.50, tope 23 créditos). Nótese que el curso de 6.º ciclo `IS-601 Inteligencia Artificial` aparece bloqueado con la etiqueta "Solo Destacados" tanto en React como en el SP `sp_matricular_curso`».*
+4. Agrega `IS-501 Base de Datos II` (Grupo A), `IS-502 Ingeniería de Software I` (Grupo A) y `IS-503 Redes y Comunicaciones` (Grupo A) sumando 12 créditos.
 
-### Escenario 3: Demostrar concurrencia y detección de cruces de horario
-1. En el catálogo de asignaturas, matricula **Cálculo I (Grupo A - MAÑANA)**. Observa cómo disminuye en 1 la vacante disponible y se dibuja el bloque azul en el horario semanal.
-2. Luego intenta matricular otra asignatura que coincida en el mismo horario (por ejemplo, **Física General** en el mismo día y hora).
-3. **Explicación al docente:**  
-   *«La función determinista `fn_validar_cruces_horario` detectó un solapamiento de rangos de horas. La grilla resalta el bloque en rojo con la alerta '¡Cruce de horarios detectado!' y el botón inferior de Confirmar Matrícula queda deshabilitado para proteger la consistencia académica».*
-4. Retira el curso en conflicto haciendo clic en el ícono del tacho rojo; la vacante se reintegra al instante.
+### Escenario 3: Alumno Destacado (28 cr.), Adelanto y Cruce de Horarios
+1. Cierra sesión e inicia sesión con **2022-119005** (*Andrea Sofía López Ramos* / `123456`).
+2. **Explicación al docente:** *«Andrea tiene condición DESTACADO (PPA 16.80 >= 14.00); el SP le habilita 28 créditos y el adelanto de `IS-601 Inteligencia Artificial`».*
+3. Agrega `IS-501 Base de Datos II` (Grupo A, Lunes 08:00–10:00) y luego `IS-601 Inteligencia Artificial` (Grupo A, Lunes 08:00–10:00).
+4. Observa la alerta roja **¡Cruce de horarios detectado!** generada por `fn_validar_cruces_horario` y cómo se deshabilita **"Confirmar Matrícula"**. Retira `IS-601` para restituir la vacante.
 
-### Escenario 4: Demostrar Alumno Destacado (Bolsa de 28 créditos)
-1. Cierra sesión e inicia sesión con **Andrea Sofía** (`2022-119005` / contraseña `123456`).
-2. **Explicación al docente:**  
-   *«Andrea tiene condición DESTACADO gracias a su promedio ponderado de 16.80 ($\ge 14.0$). El procedimiento almacenado `sp_determinar_limite_creditos` le otorgó automáticamente una bolsa ampliada de 28 créditos y le permite adelantar cursos».*
+### Escenario 4: Alumno Especial (11 cr.) y Bloqueo por Pago Pendiente
+1. Inicia sesión con **2021-119099** (*Christian David Huanca Calizaya* / `123456`).
+2. **Explicación al docente:** *«Christian tiene PPA 10.20 (ESPECIAL, máx. 11 créditos) y su comprobante `BN-2026-981248` está en estado `PENDIENTE`. Aunque agregue cursos, el sistema bloquea la confirmación hasta validar el pago».*
 
-### Escenario 5: Confirmación Atómica y Descarga de Ficha en PDF
-1. Con los cursos seleccionados, haz clic en **"Confirmar Matrícula Definitiva"**.
-2. Acepta el modal de confirmación.
-3. El sistema ejecuta el SP `sp_confirmar_matricula`:
-   * Cambia el estado a **`CONFIRMADA`**.
-   * Activa el flag de inmutabilidad: **`Edición de Cursos: BLOQUEADA`**.
-   * Genera un código de verificación alfanumérico irrepetible.
-4. Haz clic en el botón azul **"Descargar Ficha Oficial en PDF"**. Se abrirá la Ficha Oficial de Matrícula lista para imprimir o guardar como documento PDF con el sello y firmas de la UNJBG.
+### Escenario 5: Confirmación Atómica, Ficha Oficial con QR y Reportes SQL
+1. Con un alumno con pago `PAGADO` (`2023-119010`), selecciona al menos 12 créditos sin cruces y presiona **"Confirmar Matrícula"**.
+2. Acepta el modal: `sp_confirmar_matricula` cambia a `CONFIRMADA`, bloquea edición (`es_editable = FALSE`), registra auditoría en `auditoria_matricula` y habilita **"Descargar Ficha Oficial en PDF"** (con código **QR SVG** y hash SHA-256).
+3. Haz clic en el botón **Reportes** del `Navbar` para mostrar en vivo las **6 vistas SQL de reportes** (matriculados por curso, vacantes/alertas, recaudación, condición académica, portafolio de ingresantes y carga docente).
 
 ---
 
 ## 4. ACLARACIÓN: SUBIDA DE CONSTANCIAS Y DOCUMENTOS
 
-> **Pregunta frecuente:** *¿Se pueden subir las constancias en el sistema?*
-
-### ✅ **SÍ, se pueden subir perfectamente.**
-El módulo de Portafolio ([api/portafolio/subir.php](backend/api/portafolio/subir.php)) implementa la carga real de los siguientes 4 recaudos:
-1. **Constancia Oficial de Ingreso** (Emitida por la Dirección de Admisión).
-2. **Documento Nacional de Identidad (DNI)**.
-3. **Fotografía tamaño carné digitalizada**.
-4. **Constancia de Examen de Salud Preventivo**.
-
-**Cómo opera internamente:**
-* El usuario selecciona el archivo desde su computadora.
-* El backend valida en el servidor que el peso no sobrepase los **2 MB** y que el formato sea estrictamente **JPG, JPEG o PNG**.
-* Guarda el archivo físicamente en la carpeta del servidor: `backend/uploads/portafolio/doc_{id_estudiante}_tipo_{id_tipo}_{timestamp}.jpg`.
-* Registra en la tabla `portafolio_documento` la ruta física, el peso en KB, el formato y marca el estado como `ENTREGADO`.
+### ✅ **SÍ, se pueden subir y reemplazar constancias reales en el sistema.**
+El módulo de Portafolio ([api/portafolio/subir.php](backend/api/portafolio/subir.php)) valida en el servidor que el peso no supere **2 MB**, verifica extensión, MIME real (`finfo_file`) e imagen válida (`getimagesize`), guarda el archivo en `backend/uploads/portafolio/` y lo registra mediante `CALL sp_registrar_documento_portafolio(...)`.
 
 ---
 
 ## 5. LIMITACIONES DEL SISTEMA Y ALCANCE REAL
 
-Para responder con total honestidad profesional ante el jurado o docente, es importante tener claros los **límites del alcance del proyecto**:
-
-### ❌ Lo que el sistema NO hace (Limitaciones de alcance):
-
-1. **No admite documentos en formato PDF multipágina en el Portafolio:**
-   * *Motivo:* El requerimiento original del sistema solicita imágenes escaneadas digitalizadas (JPG/PNG). Si el usuario intenta subir un `.pdf` o `.docx`, el validador lo rechazará por seguridad y control de peso.
-2. **No cuenta con Pasarela de Pago Bancaria en Vivo (Niubiz / Banco de la Nación):**
-   * *Motivo:* Por tratarse de un prototipo académico local sin convenios bancarios ni certificados SSL de producción, la verificación de pago se realiza contra la tabla relacional `pago_matricula` mediante un número de operación universitario precargado, pero no debita dinero real de tarjetas de crédito/débito.
-3. **No incluye Panel Administrativo para Autoridades Universitarias:**
-   * *Motivo:* El alcance del proyecto fue asignado exclusivamente al **Portal Web del Estudiante**. La creación de nuevos planes de estudio, apertura de nuevas secciones docentes o modificación de fechas de cronograma se realiza directamente a nivel de base de datos relacional mediante sentencias SQL (o phpMyAdmin/Workbench).
-4. **No gestiona Citas Médicas Clínicas:**
-   * *Motivo:* La programación de consultas médicas presenciales corresponde al subsistema de Bienestar Universitario / Centro Médico, el cual es un sistema independiente de la matrícula curricular.
-5. **Autenticación Institucional Local (Sin Google OAuth / LDAP Central):**
-   * *Motivo:* Las credenciales residen en la tabla `estudiante` con hash Bcrypt estándar, sin conexión con el directorio activo (LDAP) o correo institucional de Google Workspace de la universidad.
+1. **No admite documentos PDF multipágina en el Portafolio:** Solo imágenes digitalizadas JPG/PNG de hasta 2 MB por requisito.
+2. **Sin pasarela de pago bancaria en vivo:** La verificación de pago opera contra la tabla relacional `pago_matricula` (`PAGADO`, `EXONERADO`, `PENDIENTE`, `RECHAZADO`).
+3. **Sin historial de notas de ciclos previos:** El esquema controla créditos por promedio acumulado y adelanto de ciclo; la tabla `prerrequisito_curso` modela la prelación curricular y queda lista para integrarse con un módulo externo de actas/notas.
+4. **Ficha Oficial imprimible a PDF:** Se genera como documento HTML/CSS oficial con membrete, hash SHA-256, QR SVG y disparo de impresión/guardado PDF nativo del navegador.
+5. **Autenticación local:** Credenciales validadas con Bcrypt y tokens HMAC-SHA256 sin dependencia de LDAP/OAuth externo.
 
 ---
 
@@ -174,23 +134,28 @@ Para responder con total honestidad profesional ante el jurado o docente, es imp
 ```text
 sistema-matricula/
 ├── database/
-│   ├── database_completo.sql     <-- [IMPORTAR ESTE EN MYSQL WORKBENCH] 47 KB todo incluido
-│   ├── pruebas_mysql.txt         <-- [EXIGIDO POR RÚBRICA] 9 pruebas paso a paso en consola
-│   ├── 01_schema.sql             <-- Estructura DDL 18 tablas en 3FN
-│   ├── 02_stored_procedures.sql  <-- Bloqueo pesimista con SELECT ... FOR UPDATE
-│   ├── 03_functions.sql          <-- Funciones deterministas (cruces, cronograma)
-│   └── 04_views.sql              <-- Vistas consolidadas para ficha y catálogo
-├── backend/                      <-- PHP 8 sin frameworks con PDO Singleton
-│   ├── api/auth/                 <-- Login, logout, recuperación
-│   ├── api/portafolio/           <-- Subida y estado de documentos
-│   ├── api/cola/                 <-- Sala de espera virtual y temporizador
-│   ├── api/matricula/            <-- Catálogo, selección concurrente y confirmación
-│   └── api/reportes/             <-- Generador de Ficha Oficial en PDF
-├── frontend/                     <-- React + Vite SPA
-│   ├── src/pages/                <-- Vistas interactivas
-│   └── src/components/           <-- Grilla semanal, temporizador y navbar
-├── DOCUMENTACION_BD.md           <-- Diccionario de datos y diagrama ER Mermaid
-├── REQUERIMIENTOS.md             <-- 21 requerimientos funcionales formales
-├── ARQUITECTURA_Y_ESTRUCTURA.md  <-- Especificación técnica de arquitectura
-└── README.md                     <-- Guía de instalación y credenciales de prueba
+│   ├── 01_schema.sql              <-- 19 tablas en 3FN (18 dominio + auditoria_matricula)
+│   ├── 02_functions.sql           <-- 3 funciones almacenadas
+│   ├── 03_stored_procedures.sql   <-- 19 SPs (transaccionales, operativos y CRUD)
+│   ├── 04_triggers.sql            <-- 9 triggers de integridad y auditoría
+│   ├── 05_views.sql               <-- 8 vistas (2 operativas + 6 reportes)
+│   ├── 06_seeds.sql               <-- Datos iniciales y 5 perfiles de prueba
+│   ├── 07_estudiantes_reales.sql  <-- 67 estudiantes reales + 2 matrículas confirmadas
+│   ├── database_completo.sql      <-- Script unificado listo para importar en MySQL
+│   └── pruebas_mysql.txt          <-- 13 casos de prueba en texto plano
+├── backend/                       <-- PHP 8 puro con PDO Singleton (sin ORM)
+│   ├── api/auth/                  <-- login.php, logout.php, recuperar.php
+│   ├── api/portafolio/            <-- estado.php, subir.php
+│   ├── api/cola/                  <-- ingresar.php, posicion.php
+│   ├── api/matricula/             <-- perfil.php, creditos.php, catalogo.php, proforma.php,
+│   │                                  agregar_curso.php, retirar_curso.php, confirmar.php, timeout.php
+│   └── api/reportes/              <-- generar_ficha.php, estadisticas.php
+├── frontend/                      <-- React 19 + Vite SPA
+│   ├── src/pages/                 <-- Login, Portafolio, ColaVirtual, Matricula, Confirmacion
+│   └── src/components/            <-- Navbar, CountdownTimer, ScheduleGrid, ReportesModal
+├── modelo_relacional.pdf          <-- Diagrama relacional exportado de MySQL Workbench
+├── DOCUMENTACION_BD.md            <-- Diccionario de datos (19 tablas) y diagrama ER Mermaid
+├── REQUERIMIENTOS.md              <-- 21 requerimientos funcionales formales
+├── ARQUITECTURA_Y_ESTRUCTURA.md   <-- Especificación técnica de arquitectura
+└── AUDITORIA.md                   <-- Informe de auditoría y seguimiento de mejoras
 ```

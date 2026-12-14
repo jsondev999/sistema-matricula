@@ -12,22 +12,22 @@
 
 El sistema implementa una **Arquitectura Cliente-Servidor Desacoplada (Decoupled SPA / REST API)**:
 
-```
+```text
 [ Cliente Web (Navegador) ]
           │
           ▼
-   React SPA (Vite)  ──(HTTP / JSON Fetch con CORS)──►  Backend PHP 8 (Apache / XAMPP)
-                                                                 │
-                                                       (Conexión PDO / SQL)
-                                                                 ▼
-                                                        MySQL 8.0 (InnoDB)
-                                                    (Tablas 3FN + Stored Procedures)
+   React 19 SPA (Vite)  ──(HTTP / JSON Fetch con CORS)──►  Backend PHP 8 puro (Apache / XAMPP)
+                                                                  │
+                                                        (Conexión PDO Singleton / SQL)
+                                                                  ▼
+                                                         MySQL 8.0 (InnoDB)
+                                                  (19 Tablas 3FN + SPs + Func + Triggers + Vistas)
 ```
 
 ### Principios de Diseño:
-1. **Frontend (React + Vite):** Interfaz Single Page Application (SPA) modular, rápida y responsiva, encargada del temporizador de 5 minutos, la sala de espera asíncrona y la grilla de horarios interactiva.
-2. **Backend (PHP 8 con PDO):** Arquitectura modular basada en micro-controladores/endpoints REST atómicos que procesan peticiones, manejan sesiones y delegan la lógica crítica a los Stored Procedures de MySQL.
-3. **Capa de Persistencia (MySQL 8.0 InnoDB):** Base de datos normalizada en 3FN que garantiza consistencia ACID, bloqueos pesimistas a nivel de fila (`SELECT ... FOR UPDATE`) para evitar sobrecupos y transacciones atómicas.
+1. **Frontend (React 19 + Vite):** Single Page Application (SPA) modular con enrutamiento por estado (`view`) gestionado en `AuthContext.jsx`, temporizador sincronizado de 5 minutos, sala de espera asíncrona, grilla de horarios interactiva y modal de reportes estadísticos.
+2. **Backend (PHP 8 puro con PDO, sin ORM):** Arquitectura modular basada en micro-controladores REST atómicos que validan sesiones HMAC-SHA256 y delegan la lógica transaccional crítica a los Procedimientos Almacenados, Funciones y Vistas de MySQL.
+3. **Capa de Persistencia (MySQL 8.0 InnoDB):** Base de datos normalizada en 3FN que garantiza consistencia ACID, bloqueos pesimistas a nivel de fila (`SELECT ... FOR UPDATE`), triggers de inmutabilidad/auditoría y vistas de reporte.
 
 ---
 
@@ -36,209 +36,166 @@ El sistema implementa una **Arquitectura Cliente-Servidor Desacoplada (Decoupled
 ```text
 sistema-matricula/
 │
-├── database/                          # [15 PUNTOS] Scripts SQL para entrega al docente
-│   ├── 01_schema.sql                  # Estructura DDL de las 18 tablas (InnoDB, 3FN)
-│   ├── 02_stored_procedures.sql       # Procedimientos almacenados (bloqueo pesimista, matrícula)
-│   ├── 03_functions.sql               # Funciones determinísticas (cronograma, cruces)
-│   ├── 04_views.sql                   # Vistas consolidadas (vw_ficha_matricula)
-│   ├── 05_seeds.sql                   # Datos iniciales de prueba (carreras, cursos, alumnos)
-│   ├── database_completo.sql          # Script consolidado todo-en-uno exportado de MySQL
-│   └── pruebas_mysql.txt              # [EXIGIDO POR DOCENTE] Comandos TXT para probar en MySQL
+├── database/                          # Scripts SQL ejecutables en orden para entrega al docente
+│   ├── 01_schema.sql                  # Estructura DDL de 19 tablas (InnoDB, 3FN)
+│   ├── 02_functions.sql               # 3 funciones almacenadas (cronograma, cruces, requisitos)
+│   ├── 03_stored_procedures.sql       # 19 SPs (transaccionales FOR UPDATE, operativos y CRUD)
+│   ├── 04_triggers.sql                # 9 triggers (inmutabilidad, vacantes, horarios, auditoría)
+│   ├── 05_views.sql                   # 8 vistas (2 operativas + 6 vistas de reportes)
+│   ├── 06_seeds.sql                   # Datos iniciales de prueba (cursos, horarios, 5 perfiles, pagos)
+│   ├── 07_estudiantes_reales.sql      # 67 estudiantes reales + 2 matrículas confirmadas de muestra
+│   ├── database_completo.sql          # Script consolidado todo-en-uno listo para importar en MySQL
+│   └── pruebas_mysql.txt              # [EXIGIDO POR DOCENTE] 13 casos de prueba ejecutables en MySQL
 │
-├── backend/                           # Backend en PHP 8 (Micro-controladores REST)
+├── backend/                           # Backend en PHP 8 puro (Sin ORM / Sin Frameworks)
 │   ├── config/
 │   │   ├── database.php               # Conexión PDO Singleton a MySQL
 │   │   └── cors.php                   # Cabeceras CORS (Allow-Origin) y Content-Type JSON
 │   ├── helpers/
-│   │   ├── response.php               # Funciones json_response(), json_error()
-│   │   ├── auth_middleware.php        # Verificación de token/sesión en peticiones protegidas
-│   │   └── validator.php              # Sanitización y validación de tipos y formatos
+│   │   ├── response.php               # Funciones json_response(), json_error(), get_json_input()
+│   │   └── auth_middleware.php        # Verificación HMAC-SHA256, expiración y revocación de tokens
 │   ├── api/                           # Endpoints RESTful (Controladores de acción única)
 │   │   ├── auth/
-│   │   │   ├── login.php              # RF-01 y RF-04: Autenticación y cronograma
-│   │   │   ├── logout.php             # RF-02: Cierre de sesión e invalidación de token
-│   │   │   └── recuperar.php          # RF-03: Restablecimiento de contraseña
+│   │   │   ├── login.php              # RF-01 y RF-04: Autenticación Bcrypt y cronograma
+│   │   │   ├── logout.php             # RF-02: Cierre de sesión y revocación de token en servidor
+│   │   │   └── recuperar.php          # RF-03: Token temporal y actualización de contraseña
 │   │   ├── portafolio/
-│   │   │   ├── subir.php              # RF-05: Carga física de JPG/PNG y registro en BD
-│   │   │   └── estado.php             # RF-06: Verificación de los 4 documentos
+│   │   │   ├── subir.php              # RF-05: Validación MIME/extensión y registro vía SP
+│   │   │   └── estado.php             # RF-06: Verificación de los 4 documentos obligatorios
 │   │   ├── cola/
-│   │   │   ├── ingresar.php           # RF-07: Asignación de ticket secuencial en cola
-│   │   │   └── posicion.php           # RF-08 y RF-09: Polling de turno y cuenta regresiva
+│   │   │   ├── ingresar.php           # RF-07: Registro en cola y proforma vía SP
+│   │   │   └── posicion.php           # RF-08 y RF-09: Polling, avance y limpieza por timeout
 │   │   ├── matricula/
-│   │   │   ├── perfil.php             # RF-10: Datos académicos y sede del alumno
+│   │   │   ├── perfil.php             # RF-10: Datos académicos y proforma vía SP
 │   │   │   ├── creditos.php           # RF-11 y RF-12: SP para clasificar y tope de créditos
-│   │   │   ├── catalogo.php           # RF-13: Listado de asignaturas, grupos A/B y docentes
+│   │   │   ├── catalogo.php           # RF-13: Lectura desde vista vw_catalogo_oferta_academica
 │   │   │   ├── agregar_curso.php      # RF-14: SP con SELECT ... FOR UPDATE (Bloqueo pesimista)
-│   │   │   ├── retirar_curso.php      # RF-15: Retiro de proforma y restitución de vacante
-│   │   │   ├── proforma.php           # RF-16 y RF-17: Grilla tentativa y validación de cruces
-│   │   │   ├── pago_estado.php        # RF-18: Verificación de estado de pago de matrícula
-│   │   │   └── confirmar.php          # RF-19 y RF-20: Transacción PROFORMA -> CONFIRMADA
+│   │   │   ├── retirar_curso.php      # RF-15: SP de retiro y restitución de vacante
+│   │   │   ├── proforma.php           # RF-16, RF-17 y RF-18: Horario, cruces y estado de pago
+│   │   │   ├── confirmar.php          # RF-19 y RF-20: SP transaccional PROFORMA -> CONFIRMADA
+│   │   │   └── timeout.php            # RF-09: Liberación de cupos por expiración de 5 minutos
 │   │   └── reportes/
-│   │       └── generar_ficha.php      # RF-21: Emisión y descarga de Ficha Oficial en PDF
-│   └── uploads/                       # Directorio de almacenamiento de archivos subidos
-│       └── portafolio/                # Imágenes de DNI, Foto, Salud y Constancia (.jpg, .png)
+│   │       ├── generar_ficha.php      # RF-21: Ficha Oficial autenticada con QR SVG
+│   │       └── estadisticas.php       # Consultas a las 6 vistas de reporte (vw_reporte_*)
+│   └── uploads/
+│       └── portafolio/                # Imágenes digitalizadas de ingresantes (.jpg, .png)
 │
-├── frontend/                          # Frontend SPA en React 18 / Vite
+├── frontend/                          # Frontend SPA en React 19 + Vite
 │   ├── public/
-│   │   └── favicon.ico                # Ícono institucional UNJBG
+│   │   ├── favicon.svg
+│   │   └── icons.svg
 │   ├── src/
-│   │   ├── assets/                    # Imágenes estáticas, logos institucionales
-│   │   ├── components/                # Componentes reutilizables de UI
-│   │   │   ├── Navbar.jsx             # Barra superior con datos del estudiante y logout
-│   │   │   ├── CountdownTimer.jsx     # Temporizador regresivo de 5 minutos
-│   │   │   ├── QueueCard.jsx          # Tarjeta visual con número de turno en sala de espera
-│   │   │   ├── ScheduleGrid.jsx       # Grilla semanal interactiva de horarios
-│   │   │   ├── CourseCard.jsx         # Tarjeta de curso con botón Grupo A y Grupo B
-│   │   │   ├── ProformaTable.jsx      # Tabla resumen de asignaturas seleccionadas
-│   │   │   └── ConflictAlert.jsx      # Alerta modal y visual de cruce de horarios
-│   │   ├── pages/                     # Vistas principales del flujo de matrícula
-│   │   │   ├── LoginPage.jsx          # Pantalla de inicio de sesión
-│   │   │   ├── PortafolioPage.jsx     # Formulario de carga de 4 documentos para ingresantes
-│   │   │   ├── WaitingRoomPage.jsx    # Sala de espera / Cola virtual interactiva
-│   │   │   ├── MatriculaPage.jsx      # Panel maestro: Selección de asignaturas y grilla
-│   │   │   └── ConfirmacionPage.jsx   # Vista de éxito y botón de descarga de Ficha PDF
+│   │   ├── assets/
+│   │   ├── components/
+│   │   │   ├── Navbar.jsx             # Barra superior con datos, botón Reportes y logout
+│   │   │   ├── CountdownTimer.jsx     # Temporizador de 5 minutos sincronizado con servidor
+│   │   │   ├── ScheduleGrid.jsx       # Grilla semanal interactiva de horarios (08:00 a 18:00)
+│   │   │   └── ReportesModal.jsx      # Modal estadístico conectado a estadisticas.php
+│   │   ├── pages/
+│   │   │   ├── LoginPage.jsx          # Inicio de sesión + recuperación en 2 pasos
+│   │   │   ├── PortafolioPage.jsx     # Carga y reemplazo de 4 documentos para ingresantes
+│   │   │   ├── ColaVirtualPage.jsx    # Sala de espera virtual con anillo y progreso en vivo
+│   │   │   ├── MatriculaPage.jsx      # Panel maestro: catálogo, leyenda, proforma y grilla
+│   │   │   └── ConfirmacionPage.jsx   # Confirmación definitiva y descarga de Ficha Oficial
 │   │   ├── services/
-│   │   │   └── api.js                 # Cliente Axios / Fetch unificado con base URL
+│   │   │   └── api.js                 # Cliente Fetch unificado hacia PHP REST API
 │   │   ├── context/
-│   │   │   └── AuthContext.jsx        # Estado global de usuario, token y temporizador
-│   │   ├── App.jsx                    # Enrutador principal (React Router DOM)
-│   │   ├── main.jsx                   # Punto de entrada de React
-│   │   └── index.css                  # Estilos globales y paleta de colores institucional
+│   │   │   └── AuthContext.jsx        # Estado global de usuario, token y enrutamiento por vista
+│   │   ├── App.jsx                    # Selector de pantalla según estado autenticado
+│   │   ├── main.jsx
+│   │   ├── App.css
+│   │   └── index.css
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
 │
-├── diagramas/                         # Modelado del sistema entregado
-│   ├── casos-de-uso/                  # PUML, especificación e imágenes de Casos de Uso
-│   │   ├── ESPECIFICACION_CASOS_DE_USO.md
-│   │   ├── *.puml
-│   │   └── imagenes/*.png
-│   └── secuencia/                     # PUML e imágenes de Diagramas de Secuencia
-│       ├── *.puml
-│       └── imagenes/*.png
+├── diagramas/                         # Modelado del sistema
+│   ├── casos-de-uso/                  # CU-01 al CU-06 (PUML, PNG y especificación)
+│   └── secuencia/                     # Autenticación, Portafolio, Cola Virtual y Validación
 │
-├── REQUERIMIENTOS.md                  # Especificación funcional formal
-├── DOCUMENTACION_BD.md                # Diccionario de datos y diagrama ER (3FN)
-└── ARQUITECTURA_Y_ESTRUCTURA.md       # Este documento
+├── mockups/                           # Mockups de diseño de pantallas
+├── modelo_relacional.pdf              <-- Diagrama relacional de MySQL Workbench
+├── REQUERIMIENTOS.md                  # 21 requerimientos funcionales formales
+├── DOCUMENTACION_BD.md                # Diccionario de datos (19 tablas) y diagrama ER
+├── INFORME_FINAL_Y_SUSTENTACION.md    # Guía de sustentación y rúbrica
+├── GUIA_DESPLIEGUE_NUBE.md            # Despliegue en Railway + Vercel
+└── AUDITORIA.md                       # Informe de auditoría técnica y cierre de mejoras
 ```
 
 ---
 
 ## 3. DETALLE DE RESPONSABILIDADES: BACKEND (PHP 8 + PDO)
 
-Cada archivo en `backend/api/` sigue el principio de **Responsabilidad Única (SRP)**:
+Cada archivo en `backend/api/` sigue el principio de **Responsabilidad Única (SRP)** en PHP 8 puro sin frameworks ni ORMs:
 
 ### 3.1. `backend/config/database.php`
 * Implementa una clase `Database` con patrón **Singleton**.
-* Instancia un único objeto `PDO` hacia MySQL con las banderas:
-  * `PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION` (Manejo de errores por excepciones).
-  * `PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC` (Retorno de arreglos asociativos).
-  * `PDO::ATTR_EMULATE_PREPARES => false` (Prepared statements nativos en el motor MySQL).
+* Configura `PDO` hacia MySQL con:
+  * `PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION`
+  * `PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC`
+  * `PDO::ATTR_EMULATE_PREPARES => false`
 
 ### 3.2. `backend/config/cors.php`
-* Incluido al inicio de todos los endpoints.
-* Configura los encabezados HTTP para permitir la comunicación cruzada desde `http://localhost:5173` (React Vite) hacia `http://localhost/sistema-matricula/backend/`:
-  ```php
-  header("Access-Control-Allow-Origin: *");
-  header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-  header("Access-Control-Allow-Headers: Content-Type, Authorization");
-  header("Content-Type: application/json; charset=UTF-8");
-  if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit(0); }
-  ```
+* Configura cabeceras `Access-Control-Allow-Origin: *`, métodos `GET, POST, PUT, DELETE, OPTIONS`, `Authorization` y responde `200 OK` en pre-flight `OPTIONS`.
 
-### 3.3. `backend/api/matricula/agregar_curso.php` (Punto Clave: Bloqueo Pesimista)
-* Recibe vía POST `{ id_proforma, id_seccion }`.
-* Llama al Stored Procedure:
+### 3.3. `backend/api/matricula/agregar_curso.php` (Bloqueo Pesimista)
+* Recibe `{ id_proforma, id_seccion }` vía `POST` y llama a:
   ```php
-  $stmt = $pdo->prepare("CALL sp_matricular_curso(:proforma, :seccion, @cod, @msj)");
+  $stmt = $pdo->prepare("CALL sp_matricular_curso(:proforma, :seccion, @codigo, @mensaje)");
   $stmt->execute([':proforma' => $id_proforma, ':seccion' => $id_seccion]);
   $stmt->closeCursor();
-  $res = $pdo->query("SELECT @cod AS codigo, @msj AS mensaje")->fetch();
+  $res = $pdo->query("SELECT @codigo AS codigo, @mensaje AS mensaje")->fetch();
   ```
-* En caso de éxito (`codigo = 200`), responde con JSON de éxito; en caso de falta de vacantes o límite de créditos, devuelve HTTP 400 con el mensaje descriptivo.
 
 ### 3.4. `backend/api/matricula/confirmar.php` (Transacción Atómica)
-* Llama a `sp_confirmar_matricula(p_id_proforma)`.
-* Valida en la base de datos:
+* Invoca `CALL sp_confirmar_matricula(:proforma, @codigo, @mensaje)`.
+* El procedimiento almacenado valida en BD:
   1. Que no existan cruces (`fn_validar_cruces_horario == FALSE`).
-  2. Que los créditos cumplan con el mínimo y máximo según la categoría.
-  3. Que el pago esté en estado `'PAGADO'`.
-* Ejecuta el cambio de estado de `'PROFORMA'` a `'CONFIRMADA'` y bloquea la edición (`es_editable = FALSE`).
+  2. Que los créditos cumplan mínimo y máximo según condición.
+  3. Que el estudiante cuente con pago validado (`PAGADO` o `EXONERADO`) en `pago_matricula`.
+* Cambia el estado a `CONFIRMADA`, fija `es_editable = FALSE` (protegido por triggers) y genera `codigo_verificacion` SHA-256.
 
 ---
 
-## 4. DETALLE DE RESPONSABILIDADES: FRONTEND (REACT + VITE)
+## 4. DETALLE DE RESPONSABILIDADES: FRONTEND (REACT 19 + VITE)
 
 ### 4.1. Servicios de Comunicación (`src/services/api.js`)
-Centraliza las llamadas `fetch` con el backend:
-```javascript
-const BASE_URL = "http://localhost/sistema-matricula/backend/api";
+Centraliza las llamadas `fetch` autenticadas con `Bearer <token>` hacia `${API_BASE_URL}` para `auth/`, `portafolio/`, `cola/`, `matricula/` y `reportes/` (`generar_ficha.php` y `estadisticas.php`).
 
-export const api = {
-  login: (data) => fetch(`${BASE_URL}/auth/login.php`, { method: "POST", body: JSON.stringify(data) }).then(r => r.json()),
-  consultarCola: (token) => fetch(`${BASE_URL}/cola/posicion.php`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
-  getCatalogo: (token) => fetch(`${BASE_URL}/matricula/catalogo.php`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
-  agregarCurso: (idSeccion, idProforma) => fetch(`${BASE_URL}/matricula/agregar_curso.php`, { method: "POST", body: JSON.stringify({ id_seccion: idSeccion, id_proforma: idProforma }) }).then(r => r.json()),
-  retirarCurso: (idSeccion, idProforma) => fetch(`${BASE_URL}/matricula/retirar_curso.php`, { method: "POST", body: JSON.stringify({ id_seccion: idSeccion, id_proforma: idProforma }) }).then(r => r.json()),
-  confirmarMatricula: (idProforma) => fetch(`${BASE_URL}/matricula/confirmar.php`, { method: "POST", body: JSON.stringify({ id_proforma: idProforma }) }).then(r => r.json()),
-};
-```
-
-### 4.2. Componentes Clave:
-* **`CountdownTimer.jsx`:** Componente que inicia una cuenta regresiva de 300 a 0 segundos al obtener el turno activo. Al llegar a cero, invoca automáticamente el endpoint de cancelación por inactividad y expulsa al usuario al login.
-* **`ScheduleGrid.jsx`:** Matriz de 6 columnas (Lunes a Sábado) y filas por horas (07:00 a 20:00). Dibuja los bloques de las materias agregadas. Si dos materias coinciden en el mismo día y bloque horario, les asigna la clase CSS `conflict-block` (fondo rojo parpadeante) y desactiva el botón de confirmación.
+### 4.2. Componentes Clave
+* **`CountdownTimer.jsx`:** Al montar consulta `api.getPosicionCola()` para sincronizar los segundos reales del servidor, persiste cada tick en `localStorage` y dispara `api.timeoutMatricula()` al llegar a cero.
+* **`ScheduleGrid.jsx`:** Matriz semanal de Lunes a Sábado (`08:00` a `18:00`). Pinta las materias agregadas y resalta en rojo parpadeante (`conflict-pulse`) las celdas con cruce detectado.
+* **`ReportesModal.jsx`:** Modal consultable desde `Navbar.jsx` que consume `GET /api/reportes/estadisticas.php` para mostrar KPIs y las 6 vistas de reporte SQL.
 
 ---
 
 ## 5. CAPA DE BASE DE DATOS Y ENTREGABLES PARA EL DOCENTE (`database/`)
 
-El docente exige una carpeta comprimida con scripts ejecutables y ejemplos en `.txt`:
-
-1. **`01_schema.sql`:**
-   * Creación de las 18 tablas con `ENGINE = InnoDB` y `DEFAULT CHARSET = utf8mb4`.
-   * Integridad referencial (`FOREIGN KEY`) y restricciones de unicidad (`UNIQUE`).
-2. **`02_stored_procedures.sql`:**
-   * `sp_determinar_limite_creditos`: Reglas de Especial (<12), Regular (12-23) y Destacado (28).
-   * `sp_matricular_curso`: Bloqueo pesimista con `SELECT ... FOR UPDATE` sobre la fila de la tabla `seccion`.
-   * `sp_desmatricular_curso`: Retiro de asignatura e incremento seguro de vacantes.
-   * `sp_confirmar_matricula`: Transacción de cierre definitivo e inmutabilidad.
-3. **`03_functions.sql`:**
-   * `fn_validar_cronograma`: Retorna booleano evaluando `NOW()` contra la tabla `cronograma_matricula`.
-   * `fn_validar_cruces_horario`: Algoritmo que detecta solapamientos temporales en minutos.
-   * `fn_validar_requisitos_completos`: Retorna booleano tras verificar los 4 documentos entregados.
-4. **`pruebas_mysql.txt` (Punto 2 de la Rúbrica):**
-   * Archivo de texto plano con ejemplos listos para copiar, pegar y ejecutar directamente en MySQL Workbench o phpMyAdmin demostrando cada procedimiento y función.
+1. **`01_schema.sql`:** 19 tablas en 3FN con `ENGINE=InnoDB` y `utf8mb4_unicode_ci`.
+2. **`02_functions.sql`:** 3 funciones (`fn_validar_cronograma`, `fn_validar_cruces_horario`, `fn_validar_requisitos_completos`).
+3. **`03_stored_procedures.sql`:** 19 procedimientos almacenados (5 transaccionales con `FOR UPDATE`, 3 operativos y 11 CRUD maestros).
+4. **`04_triggers.sql`:** 9 triggers de integridad, validación de horarios/vacantes y auditoría automática.
+5. **`05_views.sql`:** 8 vistas (2 operativas + 6 reportes de sustentación).
+6. **`06_seeds.sql` y `07_estudiantes_reales.sql`:** Datos iniciales, 72 estudiantes con hash Bcrypt real y 2 matrículas confirmadas de muestra.
+7. **`database_completo.sql`:** Script consolidado ejecutable de principio a fin.
+8. **`pruebas_mysql.txt`:** 13 casos de prueba en texto plano listos para ejecutar en MySQL Workbench o phpMyAdmin.
 
 ---
 
 ## 6. GUÍA RÁPIDA DE PUESTA EN MARCHA LOCAL
 
-### Requisitos Previos:
-* XAMPP con **PHP 8.1+** y **MySQL 8.0+** instalado.
-* Node.js v18+ y npm instalados.
-
 ### Paso 1: Configurar la Base de Datos
-1. Inicia **Apache** y **MySQL** desde el panel de control de XAMPP.
-2. Abre phpMyAdmin (`http://localhost/phpmyadmin`) o MySQL Workbench.
-3. Crea la base de datos:
-   ```sql
-   CREATE DATABASE sistema_matricula CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   USE sistema_matricula;
-   ```
-4. Importa el archivo consolidado `database/database_completo.sql`.
+1. Inicia **Apache** y **MySQL** desde XAMPP.
+2. Importa `database/database_completo.sql` desde phpMyAdmin, MySQL Workbench o CLI (`mysql -u root -p < database/database_completo.sql`).
 
 ### Paso 2: Configurar el Backend (PHP 8)
-1. Coloca la carpeta del proyecto en `C:\xampp\htdocs\sistema-matricula\`.
-2. Verifica que `backend/config/database.php` apunte a `localhost`, usuario `root`, contraseña vacía `""` y base de datos `sistema_matricula`.
-3. Prueba la conexión abriendo en el navegador:
-   `http://localhost/sistema-matricula/backend/api/auth/login.php` (deberá responder un JSON indicando método no permitido o datos requeridos).
+1. Copia o enlaza el proyecto en `C:\xampp\htdocs\sistema-matricula\` (o usa `php -S localhost:8000` dentro de `backend/`).
+2. Verifica en `backend/config/database.php` las credenciales locales (`127.0.0.1`, `root`, `""`, `sistema_matricula`).
 
 ### Paso 3: Iniciar el Frontend (React + Vite)
-1. Abre una terminal en la carpeta `frontend/`:
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-2. Abre la URL local generada (normalmente `http://localhost:5173`).
-3. El frontend consumirá directamente la API local de PHP en el puerto 80 sin problemas de CORS ni conexión a internet.
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Abre `http://localhost:5173`.

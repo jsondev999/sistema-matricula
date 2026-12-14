@@ -4,42 +4,50 @@ skinparam SequenceMessageAlignment center
 
 actor "Estudiante" as Client
 participant "React App" as React
-participant "confirmar.php (PHP / PDO)" as Controller
+participant "api/matricula/confirmar.php (PHP / PDO)" as Controller
+participant "api/reportes/generar_ficha.php (PHP / PDO)" as Reporte
 database "MySQL (InnoDB)" as DB
 
 Client -> React: Clic en "Confirmar Matrícula"
-React -> Controller: POST /api/confirmar.php\nBody: {id_proforma}
+React -> Controller: POST /api/matricula/confirmar.php\nBody: {id_proforma}
 activate Controller
 
-Controller -> DB: SELECT fn_validar_cruces_horario(p_id_proforma)
-DB --> Controller: Cruces Detectados (TRUE / FALSE)
+Controller -> DB: CALL sp_confirmar_matricula(p_id_matricula, @codigo, @mensaje)
+activate DB
+    DB -> DB: Validar créditos mínimos y SELECT fn_validar_cruces_horario(p_id_matricula)
+    DB -> DB: Validar pago obligatorio en pago_matricula (PAGADO / EXONERADO)
 
-alt Sin Cruces de Horario
-    Controller -> DB: CALL sp_confirmar_matricula(p_id_proforma, @codigo, @mensaje)
-    activate DB
+    alt Sin Cruces AND Créditos Válidos AND Pago Validado
         DB -> DB: START TRANSACTION
-        DB -> DB: UPDATE matricula SET estado = 'CONFIRMADA',\nes_editable = FALSE, fecha_confirmacion = NOW()\nWHERE id_matricula = p_id_proforma
-        DB -> DB: COMMIT
-        DB --> Controller: @codigo = 200, @mensaje = "Matrícula confirmada"
-    deactivate DB
-    
-    Controller --> React: 200 OK {estado: "CONFIRMADA", mensaje: "Matrícula finalizada"}
+        DB -> DB: UPDATE matricula SET id_pago, estado = 'CONFIRMADA',\nes_editable = FALSE, fecha_confirmacion = NOW(), codigo_verificacion = SHA2(...)
+        DB -> DB: UPDATE detalle_matricula SET estado = 'CONFIRMADO'
+        DB -> DB: UPDATE cola_virtual SET estado_turno = 'FINALIZADO'
+        DB -> DB: COMMIT (trigger trg_matricula_auditoria_upd registra CONFIRMACION)
+        DB --> Controller: @codigo = 200, @mensaje = "Matrícula confirmada exitosamente"
+    else Cruce de Horario OR Créditos Insuficientes OR Pago Pendiente
+        DB --> Controller: @codigo = 400 / 402, @mensaje = "Motivo de rechazo"
+    end
+deactivate DB
+
+alt @codigo == 200
+    Controller --> React: 200 OK {estado: "CONFIRMADA", codigo_verificacion, url_pdf}
     deactivate Controller
-    React --> Client: Muestra pantalla de éxito y habilita "Descargar Ficha PDF"
-    
-    Client -> React: Clic en "Descargar Ficha de Matrícula (PDF)"
-    React -> Controller: GET /api/generar_pdf.php?id={id_matricula}
+    React --> Client: Muestra ConfirmacionPage y habilita "Descargar Ficha Oficial en PDF"
+
+    Client -> React: Clic en "Descargar Ficha Oficial en PDF"
+    React -> Reporte: GET /api/reportes/generar_ficha.php?id={id_matricula}&format=html&token={token}
+    activate Reporte
+    Reporte -> Reporte: verificar_token(true)
+    Reporte -> DB: SELECT * FROM vw_ficha_matricula\nWHERE id_matricula = ? AND id_estudiante = ? AND estado_matricula = 'CONFIRMADA'
+    DB --> Reporte: Retorna datos consolidados de la ficha
+    Reporte -> Reporte: Renderizar Ficha HTML/CSS oficial + QR SVG + window.print()
+    Reporte --> React: 200 OK (Documento oficial imprimible a PDF)
+    deactivate Reporte
+    React --> Client: Abre vista oficial para imprimir o guardar PDF
+else @codigo != 200
     activate Controller
-    Controller -> DB: SELECT * FROM vw_ficha_matricula WHERE id_matricula = ?
-    DB --> Controller: Retorna datos consolidados de la ficha
-    Controller -> Controller: Renderizar Ficha en PDF (FPDF / DomPDF en PHP)
-    Controller --> React: 200 OK (Stream application/pdf)
+    Controller --> React: 400 / 402 Error {@mensaje}
     deactivate Controller
-    React --> Client: Descarga o abre el archivo Ficha_Matricula.pdf
-else Existe Cruce de Horario
-    activate Controller
-    Controller --> React: 400 Bad Request ("Tiene asignaturas en conflicto de horario")
-    deactivate Controller
-    React --> Client: Pinta de rojo los bloques en conflicto y bloquea confirmación
+    React --> Client: Muestra alerta de conflicto o pago pendiente y bloquea confirmación
 end
 @enduml

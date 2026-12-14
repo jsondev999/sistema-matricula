@@ -4,25 +4,25 @@ skinparam SequenceMessageAlignment center
 
 actor "Estudiante" as Client
 participant "Frontend (React SPA)" as React
-participant "login.php (PHP 8 / PDO)" as API
+participant "api/auth/login.php (PHP 8 / PDO)" as API
 database "MySQL (InnoDB)" as DB
 
 Client -> React: Ingresa código universitario y contraseña
-React -> API: POST /api/login.php\nBody: {codigo, password}
+React -> API: POST /api/auth/login.php\nBody: {codigo, password}
 activate API
 
 API -> DB: SELECT id_estudiante, password_hash, es_ingresante, id_escuela\nFROM estudiante WHERE codigo = ?
 DB --> API: Retorna credenciales y perfil académico
 
-alt Credenciales Válidas (password_verify)
+alt Credenciales Válidas (password_verify Bcrypt)
     API -> DB: SELECT fn_validar_cronograma(id_escuela, es_ingresante)
     DB --> API: Cronograma Permitido (TRUE / FALSE)
-    
+
     alt Dentro de Cronograma
-        API -> API: Iniciar Sesión (Session Token / JWT)
-        API --> React: 200 OK {token: "xyz...", es_ingresante: bool}
+        API -> API: Generar Token HMAC-SHA256 (TTL 2h)
+        API --> React: 200 OK {token, es_ingresante, redirect}
         deactivate API
-        
+
         alt es_ingresante == TRUE
             React --> Client: Redirige a /portafolio
         else es_ingresante == FALSE

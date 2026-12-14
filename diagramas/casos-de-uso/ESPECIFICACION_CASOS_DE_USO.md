@@ -34,7 +34,7 @@
   2. El estudiante debe acceder a la URL oficial del sistema de matrícula en un navegador compatible.
   3. El cronograma por escuelas y condiciones debe estar previamente cargado en la base de datos.
 * **Poscondiciones:**
-  1. Se genera una sesión autenticada con token seguro (ej. Laravel Sanctum / JWT).
+  1. Se genera una sesión autenticada con Token firmado HMAC-SHA256 con expiración y revocación en PHP 8.
   2. Redirección condicional:
      * Si `es_ingresante = TRUE` $\rightarrow$ Redirige al Módulo de Portafolio (**CU-02**).
      * Si `es_ingresante = FALSE` $\rightarrow$ Redirige a la Sala de Espera / Cola Virtual (**CU-03**).
@@ -126,7 +126,7 @@
      * Número de turno / Posición actual en la cola (ejemplo: `#08`).
      * Tiempo estimado de espera para ingresar.
      * Mensaje de advertencia recomendando no cerrar la pestaña.
-  4. El cliente web realiza peticiones asíncronas periódicas (polling cada 5 segundos) al endpoint `/api/v1/cola/posicion` para consultar el avance de la fila.
+  4. El cliente web realiza peticiones asíncronas periódicas (polling cada 5 segundos) al endpoint `/api/cola/posicion.php` para consultar el avance de la fila.
   5. Cuando la posición llega al número 1 y el servidor tiene una ranura de concurrencia disponible, el sistema emite la respuesta `{turno_activo: true, expira_en: "300s"}`.
   6. El sistema inicia en pantalla un cronómetro regresivo de 5 minutos (300 segundos).
   7. El sistema redirige automáticamente al estudiante al **Módulo de Cursos y Créditos (CU-04)**.
@@ -175,7 +175,7 @@
      * Valida que `vacantes_disponibles > 0`.
      * Valida que `creditos_acumulados + creditos_curso <= limite_creditos`.
   7. Al cumplirse ambas validaciones:
-     * Inserta la materia en `detalle_proforma`.
+     * Inserta la materia en `detalle_matricula`.
      * Ejecuta `UPDATE seccion SET vacantes_disponibles = vacantes_disponibles - 1`.
      * Confirma la transacción con `COMMIT`.
      * Retorna código de éxito `200 OK`.
@@ -184,7 +184,7 @@
 * **Cursos Alternativos y Excepciones:**
   * **6.a. Vacantes agotadas:** Si al momento de evaluar el bloqueo pesimista las vacantes son 0, el sistema ejecuta `ROLLBACK`, rechaza la adición y emite la alerta: *"Vacantes agotadas en la sección seleccionada"*.
   * **6.b. Exceso de límite de créditos:** Si los créditos del curso solicitado superan el tope permitido según la clasificación del estudiante, el sistema rechaza la operación con el mensaje: *"Ha superado el límite de créditos permitido para su condición académica ([Límite] créditos)"*.
-  * **Retiro de curso de la proforma (RF-15):** Si el estudiante desea quitar un curso ya agregado, hace clic en "Eliminar" junto al curso en su proforma. El sistema ejecuta una transacción que remueve el registro de `detalle_proforma`, incrementa `vacantes_disponibles = vacantes_disponibles + 1` en la sección y descuenta los créditos de la bolsa del alumno.
+  * **Retiro de curso de la proforma (RF-15):** Si el estudiante desea quitar un curso ya agregado, hace clic en "Eliminar" junto al curso en su proforma. El sistema ejecuta una transacción que remueve el registro de `detalle_matricula`, incrementa `vacantes_disponibles = vacantes_disponibles + 1` en la sección y descuenta los créditos de la bolsa del alumno.
 
 #### Diagrama de Caso de Uso del Módulo 4:
 ![Diagrama CU-04 - Cursos y Créditos](imagenes/cursoscreditos.png)  
@@ -251,7 +251,7 @@
   4. La operación debe realizarse dentro del tiempo límite de 5 minutos (**CU-03**).
 * **Poscondiciones:**
   1. El estado de la matrícula en la base de datos cambia de `'PROFORMA'` a `'CONFIRMADA'` de forma permanente.
-  2. Se activa el flag `editable = FALSE` en la base de datos, impidiendo cualquier edición futura.
+  2. Se activa el flag `es_editable = FALSE` en la tabla `matricula`, impidiendo cualquier edición futura (protegido por triggers).
   3. Las vacantes reservadas pasan de provisionales a definitivas.
   4. Se genera la Ficha de Matrícula oficial en PDF con código de verificación.
 * **Actores:** Estudiante (Iniciador).
@@ -259,17 +259,17 @@
   1. El estudiante hace clic en el botón "Confirmar Matrícula".
   2. El sistema muestra una ventana emergente de confirmación con el mensaje: *"¿Está seguro de confirmar su matrícula para el periodo 2026-II? Una vez confirmada, no se podrán realizar cambios ni retiros de asignaturas"*.
   3. El estudiante selecciona "Aceptar y Confirmar".
-  4. El sistema inicia una transacción SQL para formalizar la matrícula:
-     * Verifica que el estado de pago figure como aprobado.
-     * Ejecuta `UPDATE matricula SET estado = 'CONFIRMADA', fecha_confirmacion = NOW() WHERE id = p_id_proforma`.
-     * Ejecuta `UPDATE proforma_bloqueo SET editable = FALSE WHERE id_estudiante = ?`.
+  4. El sistema invoca `sp_confirmar_matricula` en MySQL para formalizar la matrícula:
+     * Verifica que el estado de pago figure como `PAGADO` o `EXONERADO`.
+     * Ejecuta `UPDATE matricula SET estado = 'CONFIRMADA', es_editable = FALSE, fecha_confirmacion = NOW() WHERE id_matricula = p_id_matricula`.
+     * Consolida `detalle_matricula` (`CONFIRMADO`), actualiza `cola_virtual` (`FINALIZADO`) y registra auditoría vía trigger.
      * Ejecuta `COMMIT`.
   5. El sistema muestra una pantalla de confirmación exitosa y actualiza el estado visible a **"MATRÍCULA CONFIRMADA"**.
   6. El sistema deshabilita permanentemente los botones de selección, edición y retiro de asignaturas.
   7. El sistema habilita el botón "Descargar Ficha de Matrícula (PDF)".
   8. El estudiante hace clic en "Descargar Ficha de Matrícula (PDF)".
-  9. El sistema consulta la vista consolidada `vw_ficha_matricula`, genera el documento binario mediante una librería PDF (DomPDF / iText) y lo transmite al navegador.
-  10. El navegador descarga o abre el archivo `Ficha_Matricula_[CodigoEstudiante].pdf`.
+  9. El sistema valida el token y la propiedad del estudiante, consulta la vista consolidada `vw_ficha_matricula` (`estado_matricula = 'CONFIRMADA'`) y renderiza la Ficha Oficial HTML/CSS imprimible a PDF con código QR SVG determinístico.
+  10. El navegador abre la vista oficial lista para imprimir o guardar como `Ficha_Matricula_[CodigoEstudiante].pdf`.
 * **Cursos Alternativos y Excepciones:**
   * **3.a. Cancelación en la advertencia:** Si el estudiante selecciona "Cancelar" en la ventana emergente, el sistema cierra el diálogo y mantiene la proforma en estado editable para seguir modificando cursos dentro del tiempo restante de los 5 minutos.
   * **4.a. Pago no registrado o pendiente:** Si al ejecutar la transacción el sistema detecta que el pago no está validado, aborta la operación con `ROLLBACK`, muestra la alerta *"No se puede confirmar la matrícula: el pago correspondiente a este periodo figura como pendiente"* y permanece en estado de proforma.

@@ -10,7 +10,7 @@
 
 ## 1. PLANTEAMIENTO DE ENTIDADES
 
-El modelo relacional ha sido diseñado para soportar de forma robusta la alta concurrencia y las reglas de negocio del proceso de matrícula universitaria. Se identifican 6 áreas funcionales estructuradas en 15 entidades normalizadas en 3FN:
+El modelo relacional ha sido diseñado para soportar de forma robusta la alta concurrencia y las reglas de negocio del proceso de matrícula universitaria. Se identifican 6 áreas funcionales más una tabla de auditoría automática, estructuradas en **19 tablas normalizadas en 3FN** (18 entidades de dominio + `auditoria_matricula`):
 
 ### 1.1. Estructura Académica e Institucional
 * **`facultad`:** Representa las unidades académicas mayores de la universidad (ej. Facultad de Ingeniería).
@@ -42,6 +42,9 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 * **`matricula`:** Representa la cabecera del proceso. Administra el ciclo de vida de la transacción: nace en estado `PROFORMA` y, tras cumplir todas las validaciones de créditos y pagos, transiciona a `CONFIRMADA`, activando el flag de inmutabilidad (`es_editable = FALSE`).
 * **`detalle_matricula`:** Registra las secciones agregadas por el alumno, asociando los créditos y el estado de la reserva de cupo (temporal o consolidada).
 
+### 1.7. Auditoría Automática
+* **`auditoria_matricula`:** Bitácora alimentada automáticamente por triggers ante aperturas de proforma, cambios de créditos, confirmaciones, cancelaciones por timeout, reactivaciones y anulaciones.
+
 ---
 
 ## 2. DICCIONARIO DE DATOS (DETALLE DE TABLAS Y ATRIBUTOS)
@@ -53,6 +56,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `codigo` | VARCHAR(10) | **UK** | NOT NULL | Código único de la facultad (ej. "FAING"). |
 | `nombre` | VARCHAR(120) | - | NOT NULL | Nombre oficial de la facultad. |
 | `estado` | ENUM('ACTIVO','INACTIVO') | - | NOT NULL | Estado operativo de la unidad académica. Default 'ACTIVO'. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -64,6 +68,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `codigo` | VARCHAR(10) | **UK** | NOT NULL | Código institucional de la carrera (ej. "ESIS"). |
 | `nombre` | VARCHAR(120) | - | NOT NULL | Nombre de la escuela (ej. "Ingeniería en Informática y Sistemas"). |
 | `estado` | ENUM('ACTIVO','INACTIVO') | - | NOT NULL | Estado de la carrera. Default 'ACTIVO'. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -74,6 +79,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `nombre` | VARCHAR(100) | **UK** | NOT NULL | Nombre del campus o filial (ej. "Sede Central Capanique"). |
 | `direccion` | VARCHAR(200) | - | NOT NULL | Dirección física de la sede. |
 | `ciudad` | VARCHAR(50) | - | NOT NULL | Ciudad donde se ubica la sede (ej. "Tacna"). |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -86,6 +92,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `fecha_inicio` | DATE | - | NOT NULL | Fecha de inicio formal del periodo académico. |
 | `fecha_fin` | DATE | - | NOT NULL | Fecha de culminación del periodo académico. |
 | `estado` | ENUM('PLANIFICACION','ACTIVO','CERRADO') | - | NOT NULL | Estado del periodo. Solo periodos 'ACTIVO' admiten matrícula. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -120,6 +127,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `fecha_inicio` | DATETIME | - | NOT NULL | Fecha y hora exacta de inicio de acceso a la plataforma. |
 | `fecha_fin` | DATETIME | - | NOT NULL | Fecha y hora exacta de cierre de acceso para el grupo. |
 | `estado` | ENUM('ACTIVO','INACTIVO') | - | NOT NULL | Habilitación manual del cronograma. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -130,6 +138,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `codigo` | VARCHAR(30) | **UK** | NOT NULL | Clave textual (ej. 'CONSTANCIA_INGRESO', 'DNI', 'FOTO_CARNE', 'EXAMEN_SALUD'). |
 | `nombre` | VARCHAR(100) | - | NOT NULL | Nombre descriptivo del documento requerido. |
 | `es_obligatorio` | BOOLEAN | - | NOT NULL | Define si es requisito indispensable para acceder a matrícula. Default TRUE. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -168,6 +177,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `codigo` | VARCHAR(10) | - | NOT NULL | Código del plan (ej. "PLAN-2020"). |
 | `anio` | INT | - | NOT NULL | Año de puesta en vigencia del plan de estudios. |
 | `estado` | ENUM('VIGENTE','OBSOLETO') | - | NOT NULL | Indica si el plan curricular se encuentra activo. Default 'VIGENTE'. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -182,6 +192,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `creditos` | INT | - | NOT NULL | Valor académico en créditos de la asignatura (ej. 3, 4 o 5). |
 | `horas_teoria` | INT | - | NOT NULL | Horas semanales teóricas. |
 | `horas_practica` | INT | - | NOT NULL | Horas semanales de práctica o laboratorio. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -203,6 +214,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `nombres` | VARCHAR(100) | - | NOT NULL | Nombres del profesor. |
 | `apellidos` | VARCHAR(100) | - | NOT NULL | Apellidos del profesor. |
 | `correo_institucional` | VARCHAR(150) | **UK** | NOT NULL | Correo de contacto institucional. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -218,6 +230,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `vacantes_totales` | INT | - | NOT NULL | Capacidad física máxima instalada para la sección (ej. 40). |
 | `vacantes_disponibles` | INT | - | NOT NULL | **Campo con Bloqueo Pesimista (`FOR UPDATE`).** Cupos libres en tiempo real. |
 | `estado` | ENUM('ABIERTA','CERRADA') | - | NOT NULL | Estado de la sección. Pasa a 'CERRADA' si vacantes_disponibles = 0. |
+| `created_at` | TIMESTAMP | - | NOT NULL | Fecha y hora de creación del registro. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -242,7 +255,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `nro_operacion` | VARCHAR(50) | **UK** | NOT NULL | Número de comprobante o voucher bancario (Banco de la Nación). |
 | `monto` | DECIMAL(8,2) | - | NOT NULL | Importe cancelado en soles (S/.). |
 | `fecha_pago` | DATETIME | - | NOT NULL | Fecha y hora de transacción registrada en la pasarela o banco. |
-| `estado` | ENUM('PENDIENTE','PAGADO','EXONERADO','RECHAZADO') | - | NOT NULL | Estado de validación. Default 'PENDIENTE'. |
+| `estado` | ENUM('PENDIENTE','PAGADO','EXONERADO','RECHAZADO') | - | NOT NULL | Estado de validación. Default 'PAGADO'. |
 
 ---
 
@@ -254,7 +267,7 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `id_periodo` | INT | **FK** | NOT NULL | Periodo lectivo vigente (`periodo_academico.id_periodo`). |
 | `id_pago` | INT | **FK** | NULL | Recibo de pago validado (`pago_matricula.id_pago`). |
 | `total_creditos` | INT | - | NOT NULL | Sumatoria de créditos de las materias inscritas. Default 0. |
-| `monto_total` | DECIMAL(8,2) | - | NOT NULL | Monto liquidado por la matrícula. Default 0.00. |
+| `monto_total` | DECIMAL(8,2) | - | NOT NULL | Monto liquidado por la matrícula. Default 120.00. |
 | `estado` | ENUM('PROFORMA','CONFIRMADA','CANCELADA','ANULADA') | - | NOT NULL | **Estado Transaccional.** Nace en 'PROFORMA' y culmina en 'CONFIRMADA'. |
 | `es_editable` | BOOLEAN | - | NOT NULL | Bandera de inmutabilidad. Pasa a FALSE al confirmarse. Default TRUE. |
 | `fecha_creacion_proforma` | DATETIME | - | NOT NULL | Momento de apertura de la proforma temporal. Default CURRENT_TIMESTAMP. |
@@ -272,6 +285,21 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `creditos` | INT | - | NOT NULL | Copia histórica de los créditos de la asignatura matriculada. |
 | `fecha_reserva` | DATETIME | - | NOT NULL | Momento en el que se efectuó el bloqueo pesimista. |
 | `estado` | ENUM('RESERVADO_TEMPORAL','CONFIRMADO','LIBERADO') | - | NOT NULL | Estado del cupo. Default 'RESERVADO_TEMPORAL'. |
+
+---
+
+### 2.19. Tabla: `auditoria_matricula`
+| Nombre del Atributo | Tipo de Dato | Claves | Nulabilidad | Descripción y Propósito |
+| :--- | :--- | :---: | :---: | :--- |
+| `id_auditoria` | INT AUTO_INCREMENT | **PK** | NOT NULL | Identificador único del evento de auditoría. |
+| `id_matricula` | INT | **FK** | NOT NULL | Matrícula auditada (`matricula.id_matricula`). |
+| `id_estudiante` | INT | **FK** | NOT NULL | Estudiante asociado (`estudiante.id_estudiante`). |
+| `accion` | ENUM('CREACION_PROFORMA','ACTUALIZACION_CREDITOS','CONFIRMACION','CANCELACION_TIMEOUT','REACTIVACION_PROFORMA','ANULACION') | - | NOT NULL | Tipo de evento registrado automáticamente por triggers. |
+| `estado_anterior` | VARCHAR(20) | - | NULL | Estado previo de la matrícula antes de la modificación. |
+| `estado_nuevo` | VARCHAR(20) | - | NOT NULL | Estado resultante de la matrícula tras el evento. |
+| `total_creditos` | INT | - | NOT NULL | Créditos registrados en el momento del evento. Default 0. |
+| `detalle` | VARCHAR(255) | - | NULL | Descripción legible de la transición registrada. |
+| `fecha_evento` | DATETIME | - | NOT NULL | Fecha y hora exacta del evento. Default CURRENT_TIMESTAMP. |
 
 ---
 
@@ -299,9 +327,11 @@ El modelo relacional ha sido diseñado para soportar de forma robusta la alta co
 | `periodo_academico` | 1 : N | `pago_matricula` | `pago_matricula.id_periodo` | El pago corresponde a un semestre académico específico. |
 | `estudiante` | 1 : N | `matricula` | `matricula.id_estudiante` | Un estudiante genera una matrícula por periodo (`UNIQUE(id_estudiante, id_periodo)`). |
 | `periodo_academico` | 1 : N | `matricula` | `matricula.id_periodo` | La matrícula se asocia estrictamente al periodo lectivo en curso. |
-| `pago_matricula` | 1 : 1 | `matricula` | `matricula.id_pago` | Una matrícula confirmada se vincula a un pago único validado. |
+| `pago_matricula` | 1 : N (opc.) | `matricula` | `matricula.id_pago` | Un pago validado respalda la confirmación de matrícula (`ON DELETE SET NULL`). |
 | `matricula` | 1 : N | `detalle_matricula` | `detalle_matricula.id_matricula` | La cabecera de matrícula agrupa múltiples asignaturas reservadas/confirmadas. |
 | `seccion` | 1 : N | `detalle_matricula` | `detalle_matricula.id_seccion` | Una sección recibe inscripciones de múltiples estudiantes hasta agotar vacantes. |
+| `matricula` | 1 : N | `auditoria_matricula` | `auditoria_matricula.id_matricula` | Cada cambio de estado o créditos de la matrícula genera un evento en auditoría. |
+| `estudiante` | 1 : N | `auditoria_matricula` | `auditoria_matricula.id_estudiante` | Identifica al estudiante propietario del evento de auditoría registrado. |
 
 ---
 
@@ -338,10 +368,13 @@ erDiagram
     
     ESTUDIANTE ||--o{ MATRICULA : "registra"
     PERIODO_ACADEMICO ||--o{ MATRICULA : "ejecuta_en"
-    PAGO_MATRICULA ||--o| MATRICULA : "respalda"
-    
+    PAGO_MATRICULA ||--o{ MATRICULA : "respalda"
+
     MATRICULA ||--o{ DETALLE_MATRICULA : "contiene"
     SECCION ||--o{ DETALLE_MATRICULA : "recibe_inscripcion"
+
+    MATRICULA ||--o{ AUDITORIA_MATRICULA : "registra_evento"
+    ESTUDIANTE ||--o{ AUDITORIA_MATRICULA : "origina_evento"
 
     FACULTAD {
         int id_facultad PK
@@ -516,6 +549,18 @@ erDiagram
         datetime fecha_reserva
         string estado
     }
+
+    AUDITORIA_MATRICULA {
+        int id_auditoria PK
+        int id_matricula FK
+        int id_estudiante FK
+        string accion
+        string estado_anterior
+        string estado_nuevo
+        int total_creditos
+        string detalle
+        datetime fecha_evento
+    }
 ```
 
 ---
@@ -534,3 +579,21 @@ erDiagram
 4. **Mecanismo de Concurrencia y Bloqueo Pesimista (MySQL InnoDB):**
    * En la tabla `seccion`, el atributo `vacantes_disponibles` es actualizado exclusivamente mediante transacciones atómicas que ejecutan `SELECT vacantes_disponibles FROM seccion WHERE id_seccion = ? FOR UPDATE`.
    * Esto bloquea la fila a nivel de motor de almacenamiento mientras dure la transacción, impidiendo la sobreventa de cupos cuando decenas de estudiantes intentan inscribir la última vacante en el mismo milisegundo.
+
+---
+
+## 6. OBJETOS PROGRAMABLES EN MYSQL
+
+1. **Funciones (`database/02_functions.sql` — 3):**
+   * `fn_validar_cronograma(id_escuela, es_ingresante)`
+   * `fn_validar_cruces_horario(id_matricula)`
+   * `fn_validar_requisitos_completos(id_estudiante)`
+2. **Procedimientos Almacenados (`database/03_stored_procedures.sql` — 19):**
+   * *Transaccionales (5):* `sp_determinar_limite_creditos`, `sp_matricular_curso`, `sp_desmatricular_curso`, `sp_confirmar_matricula`, `sp_cancelar_reserva_timeout`.
+   * *Operativos (3):* `sp_registrar_documento_portafolio`, `sp_obtener_o_crear_proforma`, `sp_ingresar_cola_virtual`.
+   * *CRUD Maestros (11):* `sp_estudiante_crear`, `sp_estudiante_obtener`, `sp_estudiante_actualizar`, `sp_estudiante_eliminar`, `sp_curso_crear`, `sp_curso_listar`, `sp_curso_actualizar`, `sp_curso_eliminar`, `sp_seccion_crear`, `sp_seccion_actualizar_vacantes`, `sp_pago_registrar`.
+3. **Triggers (`database/04_triggers.sql` — 9):**
+   * `trg_matricula_bloquear_edicion`, `trg_detalle_proteger_confirmada_ins`, `trg_detalle_proteger_confirmada_del`, `trg_seccion_validar_vacantes_ins`, `trg_seccion_validar_vacantes_upd`, `trg_horario_validar_horas_ins`, `trg_horario_validar_horas_upd`, `trg_matricula_auditoria_ins`, `trg_matricula_auditoria_upd`.
+4. **Vistas (`database/05_views.sql` — 8):**
+   * *Operativas (2):* `vw_ficha_matricula`, `vw_catalogo_oferta_academica`.
+   * *Reportes de Sustentación (6):* `vw_reporte_matriculados_curso`, `vw_reporte_vacantes_disponibles`, `vw_reporte_pagos_recaudacion`, `vw_reporte_condicion_academica`, `vw_reporte_portafolio_ingresantes`, `vw_reporte_carga_docente`.

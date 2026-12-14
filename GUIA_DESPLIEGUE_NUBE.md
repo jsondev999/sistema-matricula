@@ -45,7 +45,7 @@ git push origin main
    * Conéctate.
    * Abre el archivo `database/database_completo.sql`.
    * Presiona el ícono del **Rayo (⚡ Execute)**.
-   * *(Esto creará la base de datos `sistema_matricula` con todas las 18 tablas, Stored Procedures, Funciones y datos iniciales).*
+   * *(Esto creará la base de datos `sistema_matricula` con las 19 tablas, 3 funciones, 19 procedimientos almacenados, 9 triggers, 8 vistas y datos iniciales de prueba).*
 
 ### Paso 3: Desplegar el Backend PHP en Railway
 1. En el mismo proyecto de Railway, haz clic en **"+ New"** -> **"GitHub Repo"**.
@@ -61,7 +61,7 @@ git push origin main
      * `MYSQLDATABASE` = `sistema_matricula`
 6. Railway compilará el contenedor y en 1 minuto tu Backend estará activo y conectado a MySQL.
 
-> **Prueba de verificación:** Abre en tu navegador `https://tu-backend.up.railway.app/api/matricula/catalogo.php`. Deberás ver el JSON con los cursos.
+> **Prueba de verificación:** Abre en tu navegador `https://tu-backend.up.railway.app/api/auth/login.php`. Deberás ver el JSON indicando método POST requerido, lo que confirma que Apache + PHP 8 están activos.
 
 ---
 

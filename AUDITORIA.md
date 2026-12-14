@@ -268,3 +268,22 @@ El plan está ordenado por prioridad de impacto en la nota (de bloqueantes de r�
    - Importar `database_completo.sql` desde cero en MySQL limpio (sin errores ni warnings).
    - Ejecutar de principio a fin `database/pruebas_mysql.txt` (SPs, funciones, triggers, CRUD, vistas y reportes).
    - Probar en navegador los 5 escenarios: Ingresante bloqueado → subida 4 docs → Cola → Regular (cruce + retiro + confirmación) → Destacado (28 cr. + adelanto) → Especial (11 cr.) → Timeout 5 min → Ficha oficial → Reportes.
+
+
+---
+
+## ✅ Estado de Cierre de Auditoría (Fases 1 a 5 Aplicadas)
+
+Todas las brechas técnicas y documentales identificadas en esta auditoría fueron resueltas en 5 fases incrementales:
+
+| Fase | Alcance Ejecutado | Commit | Estado |
+| :---: | :--- | :---: | :---: |
+| **Fase 1** | Reorganización secuencial `01`–`07`, tabla `auditoria_matricula` (19 tablas), 9 triggers (`04_triggers.sql`), 19 SPs (transaccionales + operativos + CRUD), validación de pago obligatorio y adelanto por condición, corrección de seeds (`>= 14.00` a `DESTACADO`), `database_completo.sql` y 12 casos en `pruebas_mysql.txt`. | `0f36ec9` | ✅ Completada |
+| **Fase 2** | 6 vistas de reporte (`vw_reporte_*`), Caso 13 en `pruebas_mysql.txt`, endpoint PHP puro `backend/api/reportes/estadisticas.php` y modal interactivo `ReportesModal.jsx` integrado en `Navbar.jsx`. | `b85c5b6` | ✅ Completada |
+| **Fase 3** | Hash Bcrypt real en semillas, eliminación de backdoor en `login.php`, expiración y revocación de tokens HMAC, recuperación real en 2 pasos, fix de timeout en `posicion.php`, fix de pago real en `proforma.php`, uso de `vw_catalogo_oferta_academica` sin N+1 en `catalogo.php`, validación MIME real en `subir.php`, cierre de IDOR + filtro `CONFIRMADA` + QR SVG en `generar_ficha.php`. | `314e449` | ✅ Completada |
+| **Fase 4** | Toggle de contraseña, acceso rápido `ESPECIAL` y recuperación 2 pasos en `LoginPage.jsx`; soporte `VALIDADO` y reemplazo de archivos en `PortafolioPage.jsx`; anillo/progreso y sincronización anti-F5 en `ColaVirtualPage.jsx` + `CountdownTimer.jsx`; leyenda de condiciones, bloqueo de adelanto y validación real de pago en `MatriculaPage.jsx`; eliminación de fallbacks hardcodeados en `ConfirmacionPage.jsx`. | `e6934f5` | ✅ Completada |
+| **Fase 5** | Sincronización total de `README.md`, `GUIA_DESPLIEGUE_NUBE.md`, `DOCUMENTACION_BD.md`, `INFORME_FINAL_Y_SUSTENTACION.md`, `ARQUITECTURA_Y_ESTRUCTURA.md`, `ESPECIFICACION_CASOS_DE_USO.md` y diagramas `.puml` de secuencia. | *(Fase 5)* | ✅ Completada |
+
+### Único paso visual pendiente con herramienta GUI local (antes de empaquetar)
+1. **Re-exportar `modelo_relacional.pdf` en MySQL Workbench:** Importar `database/database_completo.sql`, hacer *Database → Reverse Engineer*, ampliar las cajas para que no queden nombres/tipos cortados con `...` (incluyendo `auditoria_matricula` y las 8 vistas) y exportar a `modelo_relacional.pdf`.
+2. *(Opcional)* **Regenerar PNGs de `diagramas/secuencia/imagenes/`:** Si deseas que las imágenes `.png` de secuencia reflejen los endpoints actualizados en los `.puml`, compílalas con PlantUML antes de generar el ZIP final.

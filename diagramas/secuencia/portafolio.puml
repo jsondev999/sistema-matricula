@@ -4,36 +4,37 @@ skinparam SequenceMessageAlignment center
 
 actor "Estudiante Ingresante" as Client
 participant "React App" as React
-participant "portafolio_upload.php (PHP / PDO)" as API
+participant "api/portafolio/subir.php (PHP / PDO)" as API
 database "MySQL (InnoDB)" as DB
 
-Client -> React: Selecciona archivo (JPG/PNG) y pulsa "Guardar"
-React -> API: POST /api/portafolio_upload.php\nHeaders: BearerToken\nBody: Multipart(file, id_tipo_documento)
+Client -> React: Selecciona archivo (JPG/PNG) y pulsa "Adjuntar" o "Reemplazar"
+React -> API: POST /api/portafolio/subir.php\nHeaders: BearerToken\nBody: Multipart(archivo, id_tipo_documento)
 activate API
 
-API -> API: Validar formato (jpg, png) y peso (max 2MB)
+API -> API: Validar extensión, MIME real (finfo_file / getimagesize) y peso (máx 2MB)
 
-alt Formato y Peso Válidos
-    API -> API: Almacenar archivo físico en /uploads/portafolio/
-    API -> DB: INSERT INTO portafolio_documento\n(id_estudiante, id_tipo_documento, ruta_archivo, formato, peso_kb, estado)\nVALUES (?, ?, ?, ?, ?, 'ENTREGADO')\nON DUPLICATE KEY UPDATE ruta_archivo = VALUES(ruta_archivo)
-    DB --> API: Confirmación de guardado
-    
-    API -> DB: SELECT fn_validar_requisitos_completos(id_estudiante)
-    DB --> API: Requisitos Completados (TRUE / FALSE)
-    
+alt Formato, MIME y Peso Válidos
+    API -> API: Almacenar archivo físico en backend/uploads/portafolio/
+    API -> DB: CALL sp_registrar_documento_portafolio(\nid_estudiante, id_tipo_documento, ruta, formato, peso_kb,\n@codigo, @mensaje, @completos)
+    activate DB
+        DB -> DB: INSERT INTO portafolio_documento ... ON DUPLICATE KEY UPDATE
+        DB -> DB: SELECT fn_validar_requisitos_completos(id_estudiante) INTO @completos
+    deactivate DB
+    DB --> API: @codigo = 200, @completos = TRUE / FALSE
+
     alt 4 Documentos Completados
-        API --> React: 200 OK {status: "COMPLETO", redirect: "/cola-virtual"}
+        API --> React: 200 OK {requisitos_listos: true, redirect: "/cola-virtual"}
         deactivate API
-        React --> Client: Habilita botón "Continuar a Matrícula"
+        React --> Client: Habilita botón "Continuar a Cola Virtual"
     else Faltan Documentos
         activate API
-        API --> React: 200 OK {status: "INCOMPLETO", faltantes: ["Salud"]}
+        API --> React: 200 OK {requisitos_listos: false, redirect: null}
         deactivate API
-        React --> Client: Actualiza checklist con distintivo verde
+        React --> Client: Actualiza checklist con distintivo verde y opción Reemplazar
     end
-else Formato o Peso Inválido
+else Formato, MIME o Peso Inválido
     activate API
-    API --> React: 422 Unprocessable Entity ("Solo se aceptan archivos JPG/PNG de hasta 2MB")
+    API --> React: 422 Unprocessable Entity ("Formato o tamaño no permitido")
     deactivate API
     React --> Client: Muestra mensaje de error
 end
