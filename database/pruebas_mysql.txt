@@ -1,16 +1,19 @@
 =================================================================================
 UNIVERSIDAD NACIONAL JORGE BASADRE GROHMANN (UNJBG)
 FACULTAD DE INGENIERÍA - ESCUELA PROFESIONAL DE INGENIERÍA EN INFORMÁTICA Y SISTEMAS
-GUÍA DE PRUEBAS DE PROCEDIMIENTOS ALMACENADOS Y FUNCIONES EN MYSQL
+GUÍA DE PRUEBAS DE PROCEDIMIENTOS ALMACENADOS, FUNCIONES, TRIGGERS Y CRUD EN MYSQL
 =================================================================================
 
 Base de Datos: sistema_matricula
-Fecha de Evaluación: Octubre 2026
+Actualizado: Diciembre 2026
 
 INSTRUCCIONES:
-1. Asegurarse de haber importado previamente el script 'database_completo.sql' en MySQL.
+1. Asegurarse de haber importado previamente el script 'database_completo.sql' en MySQL
+   (o ejecutar en orden: 01_schema.sql -> 02_functions.sql -> 03_stored_procedures.sql ->
+    04_triggers.sql -> 05_views.sql -> 06_seeds.sql -> 07_estudiantes_reales.sql).
 2. Abrir MySQL Workbench, phpMyAdmin o la consola de MySQL.
-3. Copiar y pegar cada bloque de pruebas para verificar el correcto funcionamiento.
+3. Ejecutar cada bloque en orden secuencial para verificar el funcionamiento integral.
+
 
 =================================================================================
 CASO 1: VERIFICAR FUNCIÓN DE CRONOGRAMA DE ACCESO (fn_validar_cronograma)
@@ -48,9 +51,9 @@ SELECT fn_validar_requisitos_completos(2) AS tiene_4_documentos;
 CASO 3: DETERMINAR LÍMITE DE CRÉDITOS Y CONDICIÓN (sp_determinar_limite_creditos)
 =================================================================================
 Objetivo: Clasificar al estudiante según su promedio y determinar su tope de créditos:
-- Especial: Menos de 12 créditos (Promedio < 11.0)
-- Regular: Entre 12 y 23 créditos (Promedio 11.0 a 13.9)
-- Destacado: Hasta 28 créditos y habilita adelanto (Promedio >= 14.0)
+- Especial:  Promedio < 11.00  -> 1 a 11 créditos
+- Regular:   Promedio 11.00 a 13.99 -> 12 a 23 créditos
+- Destacado: Promedio >= 14.00 -> 12 a 28 créditos (habilita adelanto de cursos)
 
 -- Prueba 3.1: Estudiante 4 (Promedio 16.80 -> DESTACADO)
 CALL sp_determinar_limite_creditos(4, @condicion, @limite_min, @limite_max, @adelanto);
@@ -75,9 +78,9 @@ Objetivo: Reservar cupo aplicando 'SELECT ... FOR UPDATE' sobre la sección,
 descontando la vacante en tiempo real y sumando los créditos a la proforma.
 
 -- Estado inicial: Verificar vacantes de la sección 1 (Base de Datos II - Grupo A)
-SELECT id_seccion, id_curso, grupo, vacantes_totales, vacantes_disponibles, estado 
+SELECT id_seccion, id_curso, grupo, vacantes_totales, vacantes_disponibles, estado
 FROM seccion WHERE id_seccion = 1;
--- Inicialmente: vacantes_disponibles = 35
+-- Inicialmente: vacantes_disponibles = 34 (ya existe 1 matrícula confirmada de muestra en seeds)
 
 -- Prueba 4.1: Agregar Sección 1 (4 créditos) a la proforma 1 (Estudiante 3)
 CALL sp_matricular_curso(1, 1, @codigo, @mensaje);
@@ -86,13 +89,13 @@ SELECT @codigo AS codigo_respuesta, @mensaje AS mensaje_respuesta;
 
 -- Verificar que se descontó la vacante en la sección 1:
 SELECT id_seccion, vacantes_disponibles FROM seccion WHERE id_seccion = 1;
--- Resultado esperado: vacantes_disponibles = 34
+-- Resultado esperado: vacantes_disponibles = 33
 
 -- Verificar que se sumaron 4 créditos a la proforma:
 SELECT id_matricula, total_creditos, estado FROM matricula WHERE id_matricula = 1;
 -- Resultado esperado: total_creditos = 4
 
--- Prueba 4.2: Intentar agregar otra sección del MISMO curso (ej. Sección 2 de BD II)
+-- Prueba 4.2: Intentar agregar otra sección del MISMO curso (Sección 2 de BD II)
 CALL sp_matricular_curso(1, 2, @codigo, @mensaje);
 SELECT @codigo AS codigo, @mensaje AS mensaje;
 -- Resultado esperado: codigo = 400 ('Ya tiene una sección seleccionada para esta asignatura en su proforma.')
@@ -105,62 +108,64 @@ SELECT id_matricula, total_creditos FROM matricula WHERE id_matricula = 1;
 
 
 =================================================================================
-CASO 5: VERIFICAR CRUCE DE HORARIOS (fn_validar_cruces_horario)
+CASO 5: REGLA DE ADELANTO DE CURSOS Y CRUCE DE HORARIOS (fn_validar_cruces_horario)
 =================================================================================
-Objetivo: Detectar solapamiento de día y hora entre las secciones de la proforma.
+Objetivo: Verificar que solo DESTACADOS adelantan ciclo >= 6 y detectar solapamientos.
 
--- Prueba 5.1: Consultar estado actual de la proforma 1 (sin cruces)
+-- Prueba 5.1: Consultar cruces en proforma 1 (sin cruces)
 SELECT fn_validar_cruces_horario(1) AS tiene_cruces;
 -- Resultado esperado: 0 (FALSE, no hay conflicto de horario)
 
--- Prueba 5.2: Forzar un cruce agregando Sección 11 (IA Grupo A: Lunes 08:00 a 10:00, que cruza con BD II Grupo A)
--- Nota: Estudiante 3 es Regular y la sección 11 tiene 1 vacante.
+-- Prueba 5.2: Estudiante 3 (REGULAR) intenta adelantar Sección 11 (IS-601 Inteligencia Artificial, ciclo 6)
 CALL sp_matricular_curso(1, 11, @codigo, @mensaje);
-SELECT fn_validar_cruces_horario(1) AS tiene_cruces;
--- Resultado esperado: 1 (TRUE, conflicto detectado entre BD II y IA los Lunes de 08:00 a 10:00)
+SELECT @codigo AS codigo, @mensaje AS mensaje;
+-- Resultado esperado: codigo = 403 ('Solo estudiantes con condición DESTACADO ... pueden adelantar cursos de ciclos superiores.')
+
+-- Prueba 5.3: Estudiante 4 (DESTACADO) crea proforma e inscribe BD II (Sec. 1) + IA (Sec. 11) para probar cruce Lunes 08:00-10:00
+CALL sp_obtener_o_crear_proforma(4, 1, @mat_est4, @est4, @c, @m);
+CALL sp_matricular_curso(@mat_est4, 1, @c, @m);
+CALL sp_matricular_curso(@mat_est4, 11, @codigo, @mensaje);
+SELECT @codigo AS codigo_adelanto, @mensaje AS mensaje_adelanto, fn_validar_cruces_horario(@mat_est4) AS tiene_cruces;
+-- Resultado esperado: codigo_adelanto = 200, tiene_cruces = 1 (TRUE, conflicto Lunes 08:00-10:00)
 
 
 =================================================================================
 CASO 6: RETIRAR CURSO DE PROFORMA Y RESTITUIR VACANTE (sp_desmatricular_curso)
 =================================================================================
-Objetivo: Quitar la sección en conflicto (Sección 11) y devolver el cupo a la sección.
+Objetivo: Quitar la sección en conflicto (Sección 11) al Estudiante 4 y devolver el cupo.
 
 -- Vacantes antes de retirar:
-SELECT id_seccion, vacantes_disponibles FROM seccion WHERE id_seccion = 11;
--- vacantes_disponibles = 0 (se había tomado la única vacante)
+SELECT id_seccion, vacantes_disponibles, estado FROM seccion WHERE id_seccion = 11;
+-- Resultado esperado: vacantes_disponibles = 0, estado = 'CERRADA'
 
--- Prueba 6.1: Retirar sección 11 de la proforma 1
-CALL sp_desmatricular_curso(1, 11, @codigo, @mensaje);
+-- Prueba 6.1: Retirar sección 11 de la proforma del Estudiante 4
+CALL sp_desmatricular_curso(@mat_est4, 11, @codigo, @mensaje);
 SELECT @codigo AS codigo, @mensaje AS mensaje;
 -- Resultado esperado: codigo = 200 ('Asignatura retirada de la proforma y vacante liberada...')
 
--- Verificar que la vacante se restituyó (+1):
+-- Verificar que la vacante se restituyó (+1) y se reabrió por trigger:
 SELECT id_seccion, vacantes_disponibles, estado FROM seccion WHERE id_seccion = 11;
 -- Resultado esperado: vacantes_disponibles = 1, estado = 'ABIERTA'
 
--- Verificar que ya no hay cruces:
-SELECT fn_validar_cruces_horario(1) AS tiene_cruces;
+-- Verificar que ya no hay cruces en la proforma del Estudiante 4:
+SELECT fn_validar_cruces_horario(@mat_est4) AS tiene_cruces;
 -- Resultado esperado: 0 (FALSE, sin cruces)
 
 
 =================================================================================
 CASO 7: CONFIRMAR MATRÍCULA Y BLOQUEAR EDICIÓN (sp_confirmar_matricula)
 =================================================================================
-Objetivo: Realizar la confirmación definitiva (PROFORMA -> CONFIRMADA),
-establecer inmutabilidad (es_editable = FALSE) y generar código de verificación PDF.
+Objetivo: Realizar confirmación definitiva (PROFORMA -> CONFIRMADA), validar pago,
+establecer inmutabilidad (es_editable = FALSE) y generar código SHA-256.
 
--- Asociar el pago 1 a la proforma 1 para cumplir la regla de pago:
-UPDATE matricula SET id_pago = 1 WHERE id_matricula = 1;
-
--- Prueba 7.1: Confirmar matrícula
+-- Prueba 7.1: Confirmar matrícula 1 (el SP detecta y vincula automáticamente el pago #1 PAGADO)
 CALL sp_confirmar_matricula(1, @codigo, @mensaje);
 SELECT @codigo AS codigo, @mensaje AS mensaje;
 -- Resultado esperado: codigo = 200 ('Matrícula confirmada exitosamente...')
 
--- Verificar que el estado cambió a CONFIRMADA y es_editable pasó a 0 (FALSE):
-SELECT id_matricula, estado, es_editable, fecha_confirmacion, codigo_verificacion 
+-- Verificar que el estado cambió a CONFIRMADA, id_pago = 1 y es_editable = 0:
+SELECT id_matricula, id_pago, estado, es_editable, fecha_confirmacion, codigo_verificacion
 FROM matricula WHERE id_matricula = 1;
--- Resultado esperado: estado='CONFIRMADA', es_editable=0, codigo_verificacion con hash SHA-256
 
 -- Prueba 7.2: Intentar agregar otro curso después de confirmada (debe ser RECHAZADO)
 CALL sp_matricular_curso(1, 7, @codigo, @mensaje);
@@ -171,9 +176,9 @@ SELECT @codigo AS codigo, @mensaje AS mensaje;
 =================================================================================
 CASO 8: CONSULTAR LA VISTA DE LA FICHA OFICIAL (vw_ficha_matricula)
 =================================================================================
-Objetivo: Extraer los datos listos para renderizar el documento PDF con membrete.
+Objetivo: Extraer los datos listos para renderizar la Ficha Oficial de Matrícula.
 
-SELECT 
+SELECT
     codigo_estudiante,
     nombre_completo_estudiante,
     nombre_escuela,
@@ -185,33 +190,103 @@ SELECT
     horario_completo,
     total_creditos,
     codigo_verificacion
-FROM vw_ficha_matricula 
-WHERE id_matricula = 1;
+FROM vw_ficha_matricula
+WHERE id_matricula IN (1, 2);
 
 
 =================================================================================
 CASO 9: CANCELACIÓN AUTOMÁTICA POR TIMEOUT DE 5 MINUTOS (sp_cancelar_reserva_timeout)
 =================================================================================
-Objetivo: Demostrar que si un alumno deja abierta la sesión sin confirmar durante
-5 minutos, el sistema libera los cupos automáticamente para otros estudiantes.
+Objetivo: Demostrar que si un alumno expira los 5 minutos, se liberan sus vacantes.
 
--- Crear proforma de prueba para estudiante 5 (Especial)
-INSERT INTO matricula (id_matricula, id_estudiante, id_periodo, total_creditos, estado, es_editable) 
-VALUES (2, 5, 1, 0, 'PROFORMA', TRUE);
+-- Crear proforma para Estudiante 5 (Especial)
+CALL sp_obtener_o_crear_proforma(5, 1, @mat_est5, @est5, @c, @m);
 
--- Estudiante 5 reserva Sección 7 (Sistemas Operativos Grupo A, vacantes = 35)
-CALL sp_matricular_curso(2, 7, @c, @m);
-SELECT vacantes_disponibles FROM seccion WHERE id_seccion = 7; -- vacantes = 34
+-- Estudiante 5 reserva Sección 7 (Sistemas Operativos Grupo A)
+SELECT vacantes_disponibles AS vacantes_antes FROM seccion WHERE id_seccion = 7;
+CALL sp_matricular_curso(@mat_est5, 7, @c, @m);
+SELECT vacantes_disponibles AS vacantes_durante_reserva FROM seccion WHERE id_seccion = 7;
 
 -- Simular expiración de 5 minutos por inactividad:
 CALL sp_cancelar_reserva_timeout(5, @codigo, @mensaje);
 SELECT @codigo AS codigo, @mensaje AS mensaje;
 -- Resultado esperado: codigo = 200 ('Tiempo de 5 minutos expirado. Reservas temporales liberadas.')
 
--- Verificar que la vacante de la sección 7 volvió a subir a 35:
-SELECT id_seccion, vacantes_disponibles FROM seccion WHERE id_seccion = 7;
--- vacantes_disponibles = 35 (liberada)
+-- Verificar restitución de vacante y estado CANCELADA:
+SELECT id_seccion, vacantes_disponibles AS vacantes_restituidas FROM seccion WHERE id_seccion = 7;
+SELECT id_matricula, estado, es_editable, total_creditos FROM matricula WHERE id_matricula = @mat_est5;
 
--- Verificar que la matrícula pasó a estado 'CANCELADA':
-SELECT id_matricula, estado, es_editable FROM matricula WHERE id_matricula = 2;
--- estado = 'CANCELADA'
+
+=================================================================================
+CASO 10: VALIDACIÓN DE PAGO OBLIGATORIO AL CONFIRMAR (sp_confirmar_matricula)
+=================================================================================
+Objetivo: Demostrar que un estudiante con pago PENDIENTE (Estudiante 5) NO puede confirmar.
+
+-- Reactivar proforma de Estudiante 5 y agregar Sección 7 (4 créditos, válido para ESPECIAL 1-11 cr.)
+CALL sp_obtener_o_crear_proforma(5, 1, @mat_est5, @est5, @c, @m);
+CALL sp_matricular_curso(@mat_est5, 7, @c, @m);
+
+-- Intentar confirmar sin pago validado:
+CALL sp_confirmar_matricula(@mat_est5, @codigo, @mensaje);
+SELECT @codigo AS codigo, @mensaje AS mensaje;
+-- Resultado esperado: codigo = 402 ('No se puede confirmar la matrícula: no cuenta con un pago validado (PAGADO o EXONERADO) para este periodo.')
+
+-- Limpiar reserva temporal del Estudiante 5:
+CALL sp_cancelar_reserva_timeout(5, @c, @m);
+
+
+=================================================================================
+CASO 11: PRUEBAS DE TRIGGERS DE INTEGRIDAD Y AUDITORÍA (04_triggers.sql)
+=================================================================================
+Objetivo: Comprobar que los triggers protegen la BD incluso ante SQL directo.
+NOTA: Las pruebas 11.1 a 11.4 deben lanzar ERROR SQLSTATE '45000' intencionalmente.
+      Ejecútelas una por una si su cliente SQL detiene el script ante el primer error.
+
+-- Prueba 11.1 (trg_matricula_bloquear_edicion): Intentar modificar matrícula confirmada #1
+-- UPDATE matricula SET total_creditos = 99 WHERE id_matricula = 1;
+-- Error esperado: 'Operación denegada: una matrícula CONFIRMADA o ANULADA es inmutable...'
+
+-- Prueba 11.2 (trg_detalle_proteger_confirmada_ins): Intentar insertar curso directo en matrícula #1
+-- INSERT INTO detalle_matricula (id_matricula, id_seccion, creditos) VALUES (1, 9, 4);
+-- Error esperado: 'Operación denegada: no se pueden agregar asignaturas a una matrícula confirmada o cerrada.'
+
+-- Prueba 11.3 (trg_seccion_validar_vacantes_upd): Intentar poner vacantes negativas en sección 1
+-- UPDATE seccion SET vacantes_disponibles = -5 WHERE id_seccion = 1;
+-- Error esperado: 'Error de integridad: vacantes_disponibles no puede ser menor a 0...'
+
+-- Prueba 11.4 (trg_horario_validar_horas_ins): Intentar crear bloque con hora_fin <= hora_inicio
+-- INSERT INTO horario_seccion (id_seccion, dia_semana, hora_inicio, hora_fin, aula) VALUES (1, 'SABADO', '12:00:00', '10:00:00', 'Lab-X');
+-- Error esperado: 'Error de horario: hora_fin debe ser estrictamente mayor a hora_inicio.'
+
+-- Prueba 11.5 (trg_matricula_auditoria_ins / upd): Verificar bitácora automática
+SELECT id_auditoria, id_matricula, id_estudiante, accion, estado_anterior, estado_nuevo, total_creditos, detalle, fecha_evento
+FROM auditoria_matricula
+ORDER BY id_auditoria DESC
+LIMIT 20;
+
+
+=================================================================================
+CASO 12: PRUEBAS DE PROCEDIMIENTOS CRUD (03_stored_procedures.sql)
+=================================================================================
+Objetivo: Probar operaciones Crear, Leer, Actualizar y Eliminar mediante SPs.
+
+-- Prueba 12.1: CRUD de Estudiante
+CALL sp_estudiante_crear('2026-119999', '79999999', 'Lucía', 'Prueba Auditoría', 'lprueba@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, FALSE, 15.50, @nuevo_est, @c, @m);
+SELECT @nuevo_est AS id_creado, @c AS codigo, @m AS mensaje;
+CALL sp_estudiante_obtener(@nuevo_est);
+CALL sp_estudiante_actualizar(@nuevo_est, 'Lucía Elena', 'Prueba Auditoría', 'lprueba@unjbg.edu.pe', 13.20, 'ACTIVO', @c, @m);
+CALL sp_estudiante_obtener(@nuevo_est); -- Verificar cambio a REGULAR (23 créditos)
+CALL sp_estudiante_eliminar(@nuevo_est, @c, @m);
+SELECT @c AS codigo_baja, @m AS mensaje_baja;
+
+-- Prueba 12.2: CRUD de Curso
+CALL sp_curso_crear(1, 'IS-701', 'Seguridad Informática', 7, 4, 2, 2, @nuevo_curso, @c, @m);
+SELECT @nuevo_curso AS id_curso, @c AS codigo, @m AS mensaje;
+CALL sp_curso_listar(7);
+CALL sp_curso_actualizar(@nuevo_curso, 'Seguridad y Auditoría Informática', 7, 4, 2, 2, @c, @m);
+CALL sp_curso_eliminar(@nuevo_curso, @c, @m);
+SELECT @c AS codigo_elim, @m AS mensaje_elim;
+
+-- Prueba 12.3: Registro en Portafolio mediante SP
+CALL sp_registrar_documento_portafolio(1, 1, '/uploads/portafolio/test_constancia.png', 'PNG', 320, @c, @m, @completos);
+SELECT @c AS codigo, @m AS mensaje, @completos AS requisitos_completos;

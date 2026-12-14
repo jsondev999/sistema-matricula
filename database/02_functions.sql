@@ -1,6 +1,8 @@
 -- =============================================================================
 -- SISTEMA WEB DE MATRÍCULA UNIVERSITARIA - UNJBG
--- SCRIPT DE FUNCIONES DETERMINÍSTICAS (FUNCTIONS EN MYSQL)
+-- SCRIPT DE FUNCIONES ALMACENADAS (FUNCTIONS EN MYSQL)
+-- Nota: Se usa NOT DETERMINISTIC READS SQL DATA porque consultan tablas
+-- y fn_validar_cronograma evalúa la fecha/hora actual del servidor (NOW()).
 -- =============================================================================
 
 USE sistema_matricula;
@@ -16,9 +18,9 @@ DROP FUNCTION IF EXISTS fn_validar_cronograma$$
 CREATE FUNCTION fn_validar_cronograma(
     p_id_escuela INT,
     p_es_ingresante BOOLEAN
-) 
+)
 RETURNS BOOLEAN
-DETERMINISTIC
+NOT DETERMINISTIC
 READS SQL DATA
 BEGIN
     DECLARE v_permitido INT DEFAULT 0;
@@ -47,25 +49,27 @@ END$$
 -- -----------------------------------------------------------------------------
 -- 2. FUNCIÓN: fn_validar_cruces_horario
 -- Retorna TRUE si existe solapamiento en día y horas entre las secciones
--- agregadas en la proforma de matrícula; FALSE si el horario está libre de cruces.
+-- activas (no liberadas) agregadas en la proforma; FALSE si está libre de cruces.
 -- -----------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS fn_validar_cruces_horario$$
 CREATE FUNCTION fn_validar_cruces_horario(
     p_id_matricula INT
-) 
+)
 RETURNS BOOLEAN
-DETERMINISTIC
+NOT DETERMINISTIC
 READS SQL DATA
 BEGIN
     DECLARE v_cantidad_cruces INT DEFAULT 0;
 
-    -- Compara pares de bloques de horario de las secciones seleccionadas
+    -- Compara pares de bloques de horario de las secciones activas seleccionadas
     SELECT COUNT(*) INTO v_cantidad_cruces
     FROM detalle_matricula dm1
     INNER JOIN horario_seccion h1 ON dm1.id_seccion = h1.id_seccion
     INNER JOIN detalle_matricula dm2 ON dm1.id_matricula = dm2.id_matricula
     INNER JOIN horario_seccion h2 ON dm2.id_seccion = h2.id_seccion
     WHERE dm1.id_matricula = p_id_matricula
+      AND dm1.estado <> 'LIBERADO'
+      AND dm2.estado <> 'LIBERADO'
       AND dm1.id_seccion < dm2.id_seccion -- Evita comparar una sección consigo misma o duplicar pares
       AND h1.dia_semana = h2.dia_semana   -- Mismo día de la semana
       -- Condición de solapamiento de intervalos de tiempo: [Inicio1, Fin1) cruza con [Inicio2, Fin2)
@@ -86,9 +90,9 @@ END$$
 DROP FUNCTION IF EXISTS fn_validar_requisitos_completos$$
 CREATE FUNCTION fn_validar_requisitos_completos(
     p_id_estudiante INT
-) 
+)
 RETURNS BOOLEAN
-DETERMINISTIC
+NOT DETERMINISTIC
 READS SQL DATA
 BEGIN
     DECLARE v_total_obligatorios INT DEFAULT 0;

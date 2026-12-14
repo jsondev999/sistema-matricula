@@ -19,13 +19,13 @@ INSERT INTO sede (id_sede, nombre, direccion, ciudad) VALUES
 
 -- 4. PERIODO ACADÉMICO
 INSERT INTO periodo_academico (id_periodo, codigo, nombre, fecha_inicio, fecha_fin, estado) VALUES
-(1, '2026-II', 'Semestre Académico 2026-II', '2026-08-01', '2026-12-31', 'ACTIVO');
+(1, '2026-II', 'Semestre Académico 2026-II', '2026-08-01', '2027-12-31', 'ACTIVO');
 
--- 5. CRONOGRAMA DE MATRÍCULA (Vigente durante todo el año 2026 para pruebas)
+-- 5. CRONOGRAMA DE MATRÍCULA (Vigente hasta fin de 2027 para pruebas y sustentación)
 INSERT INTO cronograma_matricula (id_periodo, id_escuela, condicion_estudiante, fecha_inicio, fecha_fin, estado) VALUES
-(1, 1, 'INGRESANTE', '2026-01-01 00:00:00', '2026-12-31 23:59:59', 'ACTIVO'),
-(1, 1, 'REGULAR',    '2026-01-01 00:00:00', '2026-12-31 23:59:59', 'ACTIVO'),
-(1, 1, 'TODOS',      '2026-01-01 00:00:00', '2026-12-31 23:59:59', 'ACTIVO');
+(1, 1, 'INGRESANTE', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 'ACTIVO'),
+(1, 1, 'REGULAR',    '2026-01-01 00:00:00', '2027-12-31 23:59:59', 'ACTIVO'),
+(1, 1, 'TODOS',      '2026-01-01 00:00:00', '2027-12-31 23:59:59', 'ACTIVO');
 
 -- 6. TIPOS DE DOCUMENTO (Portafolio de Admisión)
 INSERT INTO tipo_documento_requisito (id_tipo_documento, codigo, nombre, es_obligatorio) VALUES
@@ -118,7 +118,6 @@ INSERT INTO horario_seccion (id_seccion, dia_semana, hora_inicio, hora_fin, aula
 
 -- 13. ESTUDIANTES DE PRUEBA
 -- Password para todos: '123456' (Hash Bcrypt estándar)
--- Hash: '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2' (o string simple en pruebas)
 INSERT INTO estudiante (id_estudiante, codigo, dni, nombres, apellidos, correo_institucional, password_hash, id_escuela, id_sede, es_ingresante, condicion_academica, promedio_ponderado, creditos_permitidos, estado) VALUES
 -- Estudiante 1: Ingresante SIN portafolio (Para probar bloqueo por documentos pendientes)
 (1, '2026-119001', '71000001', 'Juan Carlos', 'Pérez Condori', 'jperezc@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, TRUE, 'REGULAR', 0.00, 23, 'ACTIVO'),
@@ -132,7 +131,7 @@ INSERT INTO estudiante (id_estudiante, codigo, dni, nombres, apellidos, correo_i
 -- Estudiante 4: Destacado (Promedio 16.80, límite 28 créditos, opción de adelantar curso)
 (4, '2022-119005', '71000004', 'Andrea Sofía', 'López Ramos', 'alopezr@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, FALSE, 'DESTACADO', 16.80, 28, 'ACTIVO'),
 
--- Estudiante 5: Especial (Promedio 10.20, límite 11 créditos)
+-- Estudiante 5: Especial (Promedio 10.20, límite 11 créditos, pago PENDIENTE para probar bloqueo de pago)
 (5, '2021-119099', '71000005', 'Christian David', 'Huanca Calizaya', 'chuancac@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, FALSE, 'ESPECIAL', 10.20, 11, 'ACTIVO');
 
 -- 14. DOCUMENTOS DE PORTAFOLIO (Para Estudiante 2 que ya tiene sus 4 requisitos)
@@ -154,4 +153,6 @@ INSERT INTO matricula (id_matricula, id_estudiante, id_periodo, id_pago, total_c
 -- 17. PAGOS REGISTRADOS
 INSERT INTO pago_matricula (id_pago, id_estudiante, id_periodo, nro_operacion, monto, estado) VALUES
 (1, 3, 1, 'BN-2026-981245', 120.00, 'PAGADO'),
-(2, 4, 1, 'BN-2026-981246', 120.00, 'PAGADO');
+(2, 4, 1, 'BN-2026-981246', 120.00, 'PAGADO'),
+(3, 2, 1, 'BN-2026-981247', 120.00, 'PAGADO'),
+(4, 5, 1, 'BN-2026-981248', 120.00, 'PENDIENTE');
