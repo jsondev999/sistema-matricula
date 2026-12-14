@@ -171,5 +171,17 @@ export const api = {
     return handleResponse(res);
   },
 
+  // Reportes
+  getReportesEstadisticas: async (tipo = "todos") => {
+    const res = await fetch(
+      `${API_BASE_URL}/reportes/estadisticas.php?tipo=${encodeURIComponent(tipo)}`,
+      {
+        method: "GET",
+        headers: getAuthHeaders(),
+      }
+    );
+    return handleResponse(res);
+  },
+
   getPdfUrl: (idMatricula) => `${API_BASE_URL}/reportes/generar_ficha.php?id=${idMatricula}&format=html`,
 };

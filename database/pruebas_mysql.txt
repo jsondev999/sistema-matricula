@@ -290,3 +290,46 @@ SELECT @c AS codigo_elim, @m AS mensaje_elim;
 -- Prueba 12.3: Registro en Portafolio mediante SP
 CALL sp_registrar_documento_portafolio(1, 1, '/uploads/portafolio/test_constancia.png', 'PNG', 320, @c, @m, @completos);
 SELECT @c AS codigo, @m AS mensaje, @completos AS requisitos_completos;
+
+
+=================================================================================
+CASO 13: REPORTES ACADÉMICOS Y GERENCIALES PARA SUSTENTACIÓN (6 VISTAS)
+=================================================================================
+Objetivo: Consultar las vistas consolidadas de gestión académica y financiera.
+
+-- Prueba 13.1: Matriculados confirmados vs en proforma por curso, ciclo y sección
+SELECT * FROM vw_reporte_matriculados_curso
+ORDER BY ciclo ASC, codigo_curso ASC, grupo ASC;
+
+-- Prueba 13.2: Monitor de vacantes disponibles y niveles de alerta (AGOTADA / CRITICA / DISPONIBLE)
+SELECT * FROM vw_reporte_vacantes_disponibles
+ORDER BY vacantes_disponibles ASC, codigo_curso ASC;
+
+-- Prueba 13.3: Recaudación y estado de pagos de matrícula
+SELECT * FROM vw_reporte_pagos_recaudacion;
+
+SELECT
+    estado_pago,
+    COUNT(*) AS cantidad_pagos,
+    SUM(monto) AS monto_total
+FROM vw_reporte_pagos_recaudacion
+GROUP BY estado_pago;
+
+-- Prueba 13.4: Resumen de estudiantes por condición académica y créditos
+SELECT
+    condicion_academica,
+    COUNT(*) AS total_estudiantes,
+    ROUND(AVG(promedio_ponderado), 2) AS promedio_general,
+    SUM(CASE WHEN estado_matricula = 'CONFIRMADA' THEN 1 ELSE 0 END) AS matriculados_confirmados
+FROM vw_reporte_condicion_academica
+GROUP BY condicion_academica;
+
+SELECT * FROM vw_reporte_condicion_academica
+ORDER BY FIELD(estado_matricula, 'CONFIRMADA', 'PROFORMA', 'CANCELADA', 'NO_INICIADA'), promedio_ponderado DESC;
+
+-- Prueba 13.5: Control de portafolio de admisión en ingresantes
+SELECT * FROM vw_reporte_portafolio_ingresantes;
+
+-- Prueba 13.6: Carga horaria y alumnos atendidos por docente
+SELECT * FROM vw_reporte_carga_docente
+ORDER BY alumnos_confirmados DESC, total_secciones DESC;
