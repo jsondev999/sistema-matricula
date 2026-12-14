@@ -2,7 +2,12 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import Navbar from "../components/Navbar";
-import { FileCheck, UploadCloud, AlertCircle, CheckCircle2, ArrowRight, ShieldAlert, FileText } from "lucide-react";
+import {
+  FileCheck, UploadCloud, AlertCircle, CheckCircle2,
+  ArrowRight, ShieldAlert, FileText, RefreshCw
+} from "lucide-react";
+
+const esDocumentoValido = (estado) => estado === "ENTREGADO" || estado === "VALIDADO";
 
 export default function PortafolioPage() {
   const { setView } = useAuth();
@@ -18,7 +23,7 @@ export default function PortafolioPage() {
       setLoading(true);
       const res = await api.getPortafolioEstado();
       setDocumentos(res.documentos || []);
-      setCompletos(res.completos);
+      setCompletos(Boolean(res.completos));
     } catch (err) {
       setError(err.message || "Error al cargar estado del portafolio.");
     } finally {
@@ -47,7 +52,7 @@ export default function PortafolioPage() {
     }
   };
 
-  const totalEntregados = documentos.filter((d) => d.estado_documento === "ENTREGADO").length;
+  const totalEntregados = documentos.filter((d) => esDocumentoValido(d.estado_documento)).length;
 
   return (
     <div style={{ minHeight: "100vh", background: "#f8fafc" }}>
@@ -104,16 +109,19 @@ export default function PortafolioPage() {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               {documentos.map((doc) => {
-                const entregado = doc.estado_documento === "ENTREGADO";
+                const entregado = esDocumentoValido(doc.estado_documento);
                 const isUploading = uploadingId === doc.id_tipo_documento;
+                const esDni = doc.codigo === "DNI";
 
                 return (
                   <div
                     key={doc.id_tipo_documento}
                     style={{
                       display: "flex",
+                      flexWrap: "wrap",
                       alignItems: "center",
                       justifyContent: "space-between",
+                      gap: "12px",
                       padding: "16px",
                       borderRadius: "10px",
                       border: `1px solid ${entregado ? "#bbf7d0" : "#e2e8f0"}`,
@@ -137,19 +145,54 @@ export default function PortafolioPage() {
                         </div>
                         <div style={{ fontSize: "12px", color: "#64748b" }}>
                           {entregado ? (
-                            <span style={{ color: "#16a34a", fontWeight: "600" }}>✓ Archivo adjuntado ({doc.formato}, {doc.peso_kb} KB)</span>
+                            <span style={{ color: "#16a34a", fontWeight: "600" }}>
+                              ✓ Archivo adjuntado ({doc.formato}, {doc.peso_kb} KB)
+                            </span>
                           ) : (
-                            <span>Formato requerido: JPG o PNG (máx. 2 MB)</span>
+                            <span>
+                              {esDni
+                                ? "Imagen visible de ambas caras • Formato JPG o PNG (máx. 2 MB)"
+                                : "Formato requerido: JPG o PNG (máx. 2 MB)"}
+                            </span>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       {entregado ? (
-                        <span style={{ background: "#dcfce7", color: "#15803d", padding: "6px 14px", borderRadius: "20px", fontSize: "12px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                          <CheckCircle2 size={14} /> ENTREGADO
-                        </span>
+                        <>
+                          <span style={{ background: "#dcfce7", color: "#15803d", padding: "6px 14px", borderRadius: "20px", fontSize: "12px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                            <CheckCircle2 size={14} /> {doc.estado_documento}
+                          </span>
+                          <label style={{
+                            background: isUploading ? "#94a3b8" : "#ffffff",
+                            border: "1px solid #cbd5e1",
+                            color: "#334155",
+                            padding: "6px 12px",
+                            borderRadius: "8px",
+                            fontSize: "12px",
+                            fontWeight: "600",
+                            cursor: isUploading ? "not-allowed" : "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px"
+                          }}>
+                            <RefreshCw size={13} />
+                            {isUploading ? "Subiendo..." : "Reemplazar"}
+                            <input
+                              type="file"
+                              accept=".jpg,.jpeg,.png"
+                              disabled={isUploading}
+                              onChange={(e) => {
+                                if (e.target.files?.[0]) {
+                                  handleSubirArchivo(doc.id_tipo_documento, e.target.files[0]);
+                                }
+                              }}
+                              style={{ display: "none" }}
+                            />
+                          </label>
+                        </>
                       ) : (
                         <label style={{
                           background: isUploading ? "#94a3b8" : "#2563eb",
@@ -193,6 +236,8 @@ export default function PortafolioPage() {
           border: "1px solid #e2e8f0",
           padding: "20px",
           display: "flex",
+          flexWrap: "wrap",
+          gap: "12px",
           alignItems: "center",
           justifyContent: "space-between"
         }}>

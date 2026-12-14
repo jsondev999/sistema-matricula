@@ -5,8 +5,8 @@ import Navbar from "../components/Navbar";
 import ScheduleGrid from "../components/ScheduleGrid";
 import {
   BookOpen, Plus, Trash2, Check, AlertTriangle,
-  CreditCard, CheckCircle2, AlertCircle, ShieldAlert,
-  ArrowRight, Users, Sparkles
+  CheckCircle2, AlertCircle, ShieldAlert,
+  ArrowRight, FileDown, Sparkles
 } from "lucide-react";
 
 const formatTurno = (t) => {
@@ -23,21 +23,38 @@ const formatDia = (d) => {
   }
 };
 
+const CONDICIONES_LEYENDA = [
+  {
+    id: "ESPECIAL",
+    titulo: "Especial",
+    detalle: "Menos de 12 créditos (1 a 11 cr., promedio < 11.0).",
+  },
+  {
+    id: "REGULAR",
+    titulo: "Regular",
+    detalle: "De 12 a 23 créditos (promedio entre 11.0 y 13.99).",
+  },
+  {
+    id: "DESTACADO",
+    titulo: "Destacado",
+    detalle: "Promedio ≥ 14.0: hasta 28 créditos y opción de adelantar cursos de ciclos superiores.",
+  },
+];
+
 export default function MatriculaPage() {
-  const { user, setView, setActiveMatriculaId } = useAuth();
-  
+  const { setView, setActiveMatriculaId } = useAuth();
+
   const [perfil, setPerfil] = useState(null);
   const [creditosInfo, setCreditosInfo] = useState(null);
   const [catalogo, setCatalogo] = useState([]);
   const [proforma, setProforma] = useState(null);
-  
+
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [modalConfirmar, setModalConfirmar] = useState(false);
 
-  // Cargar todos los datos del proceso
   const cargarDatos = async () => {
     try {
       setError("");
@@ -65,9 +82,9 @@ export default function MatriculaPage() {
 
   useEffect(() => {
     cargarDatos();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Manejo del Timeout de 5 minutos
   const handleTimeout = async () => {
     try {
       await api.timeoutMatricula();
@@ -78,7 +95,6 @@ export default function MatriculaPage() {
     setTimeout(() => setView("cola"), 2500);
   };
 
-  // Agregar curso con bloqueo pesimista
   const handleAgregar = async (idSeccion) => {
     if (!perfil?.matricula?.id_matricula) return;
     setError("");
@@ -96,7 +112,6 @@ export default function MatriculaPage() {
     }
   };
 
-  // Retirar curso y restituir vacante
   const handleRetirar = async (idSeccion) => {
     if (!perfil?.matricula?.id_matricula) return;
     setError("");
@@ -114,14 +129,13 @@ export default function MatriculaPage() {
     }
   };
 
-  // Confirmar matrícula definitiva
   const handleConfirmar = async () => {
     if (!perfil?.matricula?.id_matricula) return;
     setError("");
     setActionLoading(true);
 
     try {
-      const res = await api.confirmarMatricula(perfil.matricula.id_matricula);
+      await api.confirmarMatricula(perfil.matricula.id_matricula);
       setModalConfirmar(false);
       setView("confirmacion");
     } catch (err) {
@@ -143,7 +157,6 @@ export default function MatriculaPage() {
     );
   }
 
-  const idMatricula = perfil?.matricula?.id_matricula;
   const cursosEnProforma = proforma?.cursos || [];
   const seccionesInscritasIds = cursosEnProforma.map((c) => c.id_seccion);
   const cursosInscritosIds = cursosEnProforma.map((c) => c.id_curso);
@@ -151,17 +164,22 @@ export default function MatriculaPage() {
   const totalCreditos = proforma?.total_creditos || 0;
   const limiteMax = creditosInfo?.limite_max || 23;
   const limiteMin = creditosInfo?.limite_min || 12;
+  const condicionActual = creditosInfo?.condicion || perfil?.estudiante?.condicion_academica || "REGULAR";
   const tieneCruces = proforma?.tiene_cruces || false;
+
+  const estadoPago = proforma?.estado_pago || "PENDIENTE";
+  const pagoValido = estadoPago === "PAGADO" || estadoPago === "EXONERADO";
 
   const cumpleCreditosMinimos = totalCreditos >= limiteMin;
   const puedeConfirmar =
     totalCreditos > 0 &&
     !tieneCruces &&
     cumpleCreditosMinimos &&
+    pagoValido &&
     perfil?.matricula?.estado === "PROFORMA";
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f8fafc", paddingBottom: "90px" }}>
+    <div style={{ minHeight: "100vh", background: "#f8fafc", paddingBottom: "96px" }}>
       <Navbar onTimeout={handleTimeout} />
 
       {/* Banner Resumen Académico */}
@@ -171,16 +189,16 @@ export default function MatriculaPage() {
             <h2 style={{ fontSize: "18px", color: "#1e3a8a", margin: 0 }}>
               Panel de Matrícula • {perfil?.estudiante?.escuela_profesional}
             </h2>
-            <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-              Sede: <strong>{perfil?.estudiante?.sede}</strong> • Periodo: <strong>{perfil?.periodo?.codigo}</strong> • Promedio: <strong>{perfil?.estudiante?.promedio_ponderado}</strong>
+            <div style={{ fontSize: "12px", color: "#64748b", marginTop: "3px" }}>
+              Sede: <strong>{perfil?.estudiante?.sede}</strong> • Periodo: <strong>{perfil?.periodo?.codigo}</strong> •{" "}
+              Preestablecidos del ciclo V: <strong>20 cr.</strong> • Promedio: <strong>{perfil?.estudiante?.promedio_ponderado}</strong>
             </div>
           </div>
 
-          {/* Bolsa de Créditos */}
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: "11px", color: "#64748b", fontWeight: "700", textTransform: "uppercase" }}>
-                Bolsa de Créditos Permitidos
+                Bolsa de Créditos ({condicionActual})
               </div>
               <div style={{ fontSize: "18px", fontWeight: "800", color: totalCreditos > limiteMax ? "#dc2626" : "#1e3a8a" }}>
                 {totalCreditos} <span style={{ fontSize: "14px", color: "#64748b", fontWeight: "500" }}>/ {limiteMax} créditos máx.</span>
@@ -199,10 +217,49 @@ export default function MatriculaPage() {
             </div>
           </div>
         </div>
+
+        {/* Tarjeta Leyenda de Clasificación (alineada con mockups/matricula.png) */}
+        <div style={{
+          maxWidth: "1400px",
+          margin: "12px auto 0",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: "10px",
+          paddingTop: "12px",
+          borderTop: "1px solid #f1f5f9"
+        }}>
+          {CONDICIONES_LEYENDA.map((item) => {
+            const activa = condicionActual === item.id;
+            return (
+              <div
+                key={item.id}
+                style={{
+                  background: activa ? "#eff6ff" : "#f8fafc",
+                  border: `1px solid ${activa ? "#93c5fd" : "#e2e8f0"}`,
+                  borderRadius: "8px",
+                  padding: "8px 12px",
+                  fontSize: "11px",
+                  color: "#475569"
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "2px" }}>
+                  <strong style={{ color: activa ? "#1e3a8a" : "#1e293b", fontSize: "12px" }}>
+                    {item.titulo}
+                  </strong>
+                  {activa && (
+                    <span style={{ background: "#2563eb", color: "#ffffff", padding: "1px 7px", borderRadius: "10px", fontSize: "10px", fontWeight: "700" }}>
+                      Tu clasificación
+                    </span>
+                  )}
+                </div>
+                <div>{item.detalle}</div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div style={{ maxWidth: "1400px", margin: "24px auto", padding: "0 20px" }}>
-        {/* Alertas Globales */}
         {error && (
           <div style={{ background: "#fee2e2", borderLeft: "4px solid #ef4444", color: "#991b1b", padding: "12px 16px", borderRadius: "8px", marginBottom: "16px", display: "flex", gap: "8px" }} className="fade-in">
             <AlertCircle size={18} color="#dc2626" style={{ flexShrink: 0 }} />
@@ -218,7 +275,7 @@ export default function MatriculaPage() {
         )}
 
         <div style={{ display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: "24px" }}>
-          
+
           {/* COLUMNA IZQUIERDA: Catálogo de Asignaturas Ofertadas */}
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "14px" }}>
@@ -232,6 +289,8 @@ export default function MatriculaPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               {catalogo.map((curso) => {
                 const yaInscrito = cursosInscritosIds.includes(curso.id_curso);
+                const esAdelanto = Boolean(curso.es_adelanto) || Number(curso.ciclo) >= 6;
+                const bloqueadoPorAdelanto = esAdelanto && !creditosInfo?.puede_adelantar;
 
                 return (
                   <div
@@ -239,25 +298,40 @@ export default function MatriculaPage() {
                     style={{
                       background: "#ffffff",
                       borderRadius: "12px",
-                      border: `1px solid ${yaInscrito ? "#93c5fd" : "#e2e8f0"}`,
+                      border: `1px solid ${yaInscrito ? "#93c5fd" : esAdelanto ? "#fde68a" : "#e2e8f0"}`,
                       boxShadow: yaInscrito ? "0 4px 12px rgba(59,130,246,0.12)" : "0 2px 4px rgba(0,0,0,0.03)",
                       padding: "16px",
                       transition: "all 0.2s ease"
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px", gap: "8px" }}>
                       <div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                           <span style={{ background: "#f1f5f9", color: "#475569", padding: "2px 8px", borderRadius: "4px", fontSize: "11px", fontWeight: "700" }}>
                             {curso.codigo}
                           </span>
                           <span style={{ fontSize: "11px", color: "#64748b" }}>Ciclo {curso.ciclo}</span>
+                          {esAdelanto && (
+                            <span style={{
+                              background: "#fef3c7",
+                              color: "#b45309",
+                              padding: "2px 8px",
+                              borderRadius: "10px",
+                              fontSize: "10px",
+                              fontWeight: "700",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px"
+                            }}>
+                              <Sparkles size={11} /> Adelanto • Solo Destacados
+                            </span>
+                          )}
                         </div>
                         <h4 style={{ margin: "4px 0 0", fontSize: "15px", color: "#1e293b" }}>
                           {curso.nombre}
                         </h4>
                       </div>
-                      <span style={{ background: "#e0f2fe", color: "#0369a1", padding: "3px 10px", borderRadius: "12px", fontSize: "12px", fontWeight: "700" }}>
+                      <span style={{ background: "#e0f2fe", color: "#0369a1", padding: "3px 10px", borderRadius: "12px", fontSize: "12px", fontWeight: "700", whiteSpace: "nowrap" }}>
                         {curso.creditos} créditos
                       </span>
                     </div>
@@ -267,7 +341,11 @@ export default function MatriculaPage() {
                       {curso.secciones?.map((sec) => {
                         const seleccionada = seccionesInscritasIds.includes(sec.id_seccion);
                         const sinVacantes = sec.vacantes_disponibles <= 0;
-                        const puedeAgregar = !yaInscrito && !sinVacantes && (totalCreditos + curso.creditos <= limiteMax);
+                        const puedeAgregar =
+                          !yaInscrito &&
+                          !sinVacantes &&
+                          !bloqueadoPorAdelanto &&
+                          (totalCreditos + curso.creditos <= limiteMax);
 
                         return (
                           <div
@@ -352,7 +430,9 @@ export default function MatriculaPage() {
                               >
                                 <Plus size={13} />
                                 <span>
-                                  {sinVacantes
+                                  {bloqueadoPorAdelanto
+                                    ? "Solo Destacados"
+                                    : sinVacantes
                                     ? "Sin Vacantes"
                                     : yaInscrito
                                     ? "Ya en Proforma"
@@ -372,14 +452,11 @@ export default function MatriculaPage() {
 
           {/* COLUMNA DERECHA: Horario Tentativo y Resumen de Proforma */}
           <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-            
-            {/* Grilla Semanal */}
             <ScheduleGrid
               bloques={proforma?.bloques_horario || []}
               cruces={proforma?.cruces || []}
             />
 
-            {/* Tabla Resumen de Cursos en Proforma */}
             <div style={{ background: "#ffffff", borderRadius: "12px", border: "1px solid #e2e8f0", padding: "18px", boxShadow: "0 2px 6px rgba(0,0,0,0.03)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                 <h4 style={{ margin: 0, fontSize: "15px", color: "#1e3a8a" }}>
@@ -452,8 +529,8 @@ export default function MatriculaPage() {
         zIndex: 100
       }}>
         <div style={{ maxWidth: "1400px", margin: "0 auto", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "16px" }}>
-          
-          <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "24px", flexWrap: "wrap" }}>
             <div>
               <div style={{ fontSize: "11px", color: "#64748b", fontWeight: "600" }}>DERECHO DE MATRÍCULA</div>
               <div style={{ fontSize: "18px", fontWeight: "800", color: "#1e3a8a" }}>
@@ -464,8 +541,8 @@ export default function MatriculaPage() {
             <div>
               <div style={{ fontSize: "11px", color: "#64748b", fontWeight: "600" }}>ESTADO DE PAGO</div>
               <span style={{
-                background: proforma?.estado_pago === "PAGADO" ? "#dcfce7" : "#fee2e2",
-                color: proforma?.estado_pago === "PAGADO" ? "#16a34a" : "#dc2626",
+                background: pagoValido ? "#dcfce7" : "#fee2e2",
+                color: pagoValido ? "#16a34a" : "#dc2626",
                 padding: "3px 10px",
                 borderRadius: "12px",
                 fontSize: "12px",
@@ -474,7 +551,8 @@ export default function MatriculaPage() {
                 alignItems: "center",
                 gap: "4px"
               }}>
-                <Check size={13} /> {proforma?.estado_pago || "PAGADO"}
+                {pagoValido ? <Check size={13} /> : <AlertTriangle size={13} />}
+                {estadoPago}
               </span>
             </div>
 
@@ -486,12 +564,40 @@ export default function MatriculaPage() {
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             {tieneCruces && (
               <span style={{ color: "#dc2626", fontSize: "13px", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
                 <AlertTriangle size={16} /> Cruces detectados
               </span>
             )}
+
+            {!pagoValido && (
+              <span style={{ color: "#dc2626", fontSize: "13px", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
+                <AlertTriangle size={16} /> Pago pendiente
+              </span>
+            )}
+
+            <button
+              type="button"
+              disabled
+              title="La ficha PDF estará disponible después de confirmar la matrícula"
+              style={{
+                background: "#f1f5f9",
+                color: "#94a3b8",
+                border: "1px solid #cbd5e1",
+                padding: "11px 18px",
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: "600",
+                cursor: "not-allowed",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px"
+              }}
+            >
+              <FileDown size={16} />
+              <span>Descargar ficha PDF</span>
+            </button>
 
             <button
               disabled={!puedeConfirmar || actionLoading}
@@ -535,10 +641,10 @@ export default function MatriculaPage() {
               <ShieldAlert size={28} color="#2563eb" />
               <h3 style={{ margin: 0, fontSize: "18px" }}>¿Confirmar Matrícula Definitiva?</h3>
             </div>
-            
+
             <p style={{ fontSize: "13px", color: "#475569", lineHeight: "1.6", margin: "0 0 20px" }}>
-              Está a punto de formalizar su matrícula para el <strong>Periodo 2026-II</strong> con un total de <strong>{totalCreditos} créditos</strong>.
-              <br/><br/>
+              Está a punto de formalizar su matrícula para el <strong>Periodo {perfil?.periodo?.codigo || "2026-II"}</strong> con un total de <strong>{totalCreditos} créditos</strong>.
+              <br /><br />
               ⚠️ <em>De acuerdo con el Reglamento Académico, una vez confirmada la matrícula, el estado pasa a <strong>CONFIRMADA</strong> y el registro queda <strong>bloqueado para modificaciones</strong>.</em>
             </p>
 

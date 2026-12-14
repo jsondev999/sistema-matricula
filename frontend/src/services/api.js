@@ -64,6 +64,19 @@ export const api = {
     return handleResponse(res);
   },
 
+  restablecerPassword: async (codigo, tokenRecuperacion, nuevaPassword) => {
+    const res = await fetch(`${API_BASE_URL}/auth/recuperar.php`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        codigo,
+        token_recuperacion: tokenRecuperacion,
+        nueva_password: nuevaPassword,
+      }),
+    });
+    return handleResponse(res);
+  },
+
   // Portafolio
   getPortafolioEstado: async () => {
     const res = await fetch(`${API_BASE_URL}/portafolio/estado.php`, {

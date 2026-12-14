@@ -1,18 +1,38 @@
 import React, { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import { GraduationCap, Lock, User, AlertCircle, ArrowRight, KeyRound, CheckCircle2 } from "lucide-react";
+import {
+  GraduationCap, Lock, User, AlertCircle, ArrowRight,
+  KeyRound, CheckCircle2, Eye, EyeOff
+} from "lucide-react";
 
 export default function LoginPage() {
   const { login } = useAuth();
   const [codigo, setCodigo] = useState("2023-119010"); // Alumno regular por defecto
   const [password, setPassword] = useState("123456");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Modal de recuperación en 2 pasos (RF-03)
   const [modalRecuperar, setModalRecuperar] = useState(false);
   const [recupCodigo, setRecupCodigo] = useState("");
   const [recupCorreo, setRecupCorreo] = useState("");
+  const [recupToken, setRecupToken] = useState("");
+  const [nuevaPassword, setNuevaPassword] = useState("");
   const [recupMensaje, setRecupMensaje] = useState("");
+  const [recupError, setRecupError] = useState("");
+  const [recupCompletado, setRecupCompletado] = useState(false);
+  const [recupLoading, setRecupLoading] = useState(false);
+
+  const abrirModalRecuperar = () => {
+    setModalRecuperar(true);
+    setRecupToken("");
+    setNuevaPassword("");
+    setRecupMensaje("");
+    setRecupError("");
+    setRecupCompletado(false);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,13 +48,34 @@ export default function LoginPage() {
     }
   };
 
-  const handleRecuperar = async (e) => {
+  const handleSolicitarToken = async (e) => {
     e.preventDefault();
+    setRecupError("");
+    setRecupMensaje("");
+    setRecupLoading(true);
     try {
       const res = await api.recuperar(recupCodigo, recupCorreo);
-      setRecupMensaje(res.mensaje);
+      setRecupToken(res.token_recuperacion || "");
+      setRecupMensaje(res.mensaje || "Token temporal generado.");
     } catch (err) {
-      setRecupMensaje(err.message);
+      setRecupError(err.message || "Error al validar código y correo.");
+    } finally {
+      setRecupLoading(false);
+    }
+  };
+
+  const handleActualizarPassword = async (e) => {
+    e.preventDefault();
+    setRecupError("");
+    setRecupLoading(true);
+    try {
+      const res = await api.restablecerPassword(recupCodigo, recupToken, nuevaPassword);
+      setRecupMensaje(res.mensaje || "Contraseña actualizada correctamente.");
+      setRecupCompletado(true);
+    } catch (err) {
+      setRecupError(err.message || "No se pudo actualizar la contraseña.");
+    } finally {
+      setRecupLoading(false);
     }
   };
 
@@ -61,7 +102,7 @@ export default function LoginPage() {
         boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
         overflow: "hidden"
       }} className="fade-in">
-        
+
         {/* Cabecera institucional */}
         <div style={{
           background: "linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)",
@@ -128,8 +169,8 @@ export default function LoginPage() {
                     outline: "none",
                     fontFamily: "inherit"
                   }}
-                  onFocus={(e) => e.target.style.borderColor = "#2563eb"}
-                  onBlur={(e) => e.target.style.borderColor = "#cbd5e1"}
+                  onFocus={(e) => { e.target.style.borderColor = "#2563eb"; }}
+                  onBlur={(e) => { e.target.style.borderColor = "#cbd5e1"; }}
                 />
               </div>
             </div>
@@ -141,7 +182,7 @@ export default function LoginPage() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => { setModalRecuperar(true); setRecupMensaje(""); }}
+                  onClick={abrirModalRecuperar}
                   style={{
                     background: "none",
                     border: "none",
@@ -157,23 +198,43 @@ export default function LoginPage() {
               <div style={{ position: "relative" }}>
                 <Lock size={18} color="#94a3b8" style={{ position: "absolute", left: "12px", top: "12px" }} />
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   style={{
                     width: "100%",
-                    padding: "10px 14px 10px 38px",
+                    padding: "10px 40px 10px 38px",
                     borderRadius: "8px",
                     border: "1px solid #cbd5e1",
                     fontSize: "14px",
                     outline: "none",
                     fontFamily: "inherit"
                   }}
-                  onFocus={(e) => e.target.style.borderColor = "#2563eb"}
-                  onBlur={(e) => e.target.style.borderColor = "#cbd5e1"}
+                  onFocus={(e) => { e.target.style.borderColor = "#2563eb"; }}
+                  onBlur={(e) => { e.target.style.borderColor = "#cbd5e1"; }}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  title={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  style={{
+                    position: "absolute",
+                    right: "10px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    background: "none",
+                    border: "none",
+                    color: "#64748b",
+                    cursor: "pointer",
+                    display: "flex",
+                    padding: "4px"
+                  }}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
             </div>
 
@@ -213,35 +274,42 @@ export default function LoginPage() {
                 onClick={() => seleccionarCuentaPrueba("2023-119010")}
                 style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "6px", padding: "6px 8px", fontSize: "11px", textAlign: "left", cursor: "pointer" }}
               >
-                👤 <strong>2023-119010</strong><br/><span style={{ color: "#0369a1" }}>Regular (23 cr.)</span>
+                👤 <strong>2023-119010</strong><br /><span style={{ color: "#0369a1" }}>Regular (23 cr.)</span>
               </button>
               <button
                 type="button"
                 onClick={() => seleccionarCuentaPrueba("2022-119005")}
                 style={{ background: "#fef3c7", border: "1px solid #fde68a", borderRadius: "6px", padding: "6px 8px", fontSize: "11px", textAlign: "left", cursor: "pointer" }}
               >
-                ⭐ <strong>2022-119005</strong><br/><span style={{ color: "#b45309" }}>Destacado (28 cr.)</span>
+                ⭐ <strong>2022-119005</strong><br /><span style={{ color: "#b45309" }}>Destacado (28 cr.)</span>
               </button>
               <button
                 type="button"
                 onClick={() => seleccionarCuentaPrueba("2026-119001")}
                 style={{ background: "#fee2e2", border: "1px solid #fecaca", borderRadius: "6px", padding: "6px 8px", fontSize: "11px", textAlign: "left", cursor: "pointer" }}
               >
-                📄 <strong>2026-119001</strong><br/><span style={{ color: "#b91c1c" }}>Ingresante (Sin docs)</span>
+                📄 <strong>2026-119001</strong><br /><span style={{ color: "#b91c1c" }}>Ingresante (Sin docs)</span>
               </button>
               <button
                 type="button"
                 onClick={() => seleccionarCuentaPrueba("2026-119002")}
                 style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "6px", padding: "6px 8px", fontSize: "11px", textAlign: "left", cursor: "pointer" }}
               >
-                ✅ <strong>2026-119002</strong><br/><span style={{ color: "#047857" }}>Ingresante (Con docs)</span>
+                ✅ <strong>2026-119002</strong><br /><span style={{ color: "#047857" }}>Ingresante (Con docs)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => seleccionarCuentaPrueba("2021-119099")}
+                style={{ gridColumn: "1 / -1", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "6px", padding: "6px 10px", fontSize: "11px", textAlign: "left", cursor: "pointer" }}
+              >
+                ⚠️ <strong>2021-119099</strong> — <span style={{ color: "#c2410c", fontWeight: "600" }}>Especial (11 cr. máx. • Pago pendiente)</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Modal de Recuperación de Contraseña */}
+      {/* Modal de Recuperación de Contraseña en 2 pasos */}
       {modalRecuperar && (
         <div style={{
           position: "fixed",
@@ -257,22 +325,77 @@ export default function LoginPage() {
             background: "#ffffff",
             padding: "26px",
             borderRadius: "14px",
-            maxWidth: "400px",
+            maxWidth: "420px",
             width: "100%",
             boxShadow: "0 20px 25px -5px rgba(0,0,0,0.3)"
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
               <KeyRound size={22} color="#2563eb" />
-              <h3 style={{ margin: 0, fontSize: "17px", color: "#1e3a8a" }}>Restablecer Contraseña</h3>
+              <h3 style={{ margin: 0, fontSize: "17px", color: "#1e3a8a" }}>
+                {recupToken ? "Nueva Contraseña" : "Restablecer Contraseña"}
+              </h3>
             </div>
-            
-            {recupMensaje ? (
-              <div style={{ background: "#ecfdf5", color: "#065f46", padding: "14px", borderRadius: "8px", fontSize: "13px", display: "flex", gap: "8px" }}>
-                <CheckCircle2 size={18} color="#10b981" />
-                <span>{recupMensaje}</span>
+
+            {recupError && (
+              <div style={{ background: "#fee2e2", borderLeft: "4px solid #ef4444", color: "#991b1b", padding: "10px 12px", borderRadius: "6px", fontSize: "12px", marginBottom: "12px", display: "flex", gap: "8px" }}>
+                <AlertCircle size={16} color="#dc2626" style={{ flexShrink: 0, marginTop: "1px" }} />
+                <span>{recupError}</span>
               </div>
+            )}
+
+            {recupCompletado ? (
+              <div>
+                <div style={{ background: "#ecfdf5", color: "#065f46", padding: "14px", borderRadius: "8px", fontSize: "13px", display: "flex", gap: "8px" }}>
+                  <CheckCircle2 size={18} color="#10b981" style={{ flexShrink: 0 }} />
+                  <span>{recupMensaje}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalRecuperar(false)}
+                  style={{ width: "100%", marginTop: "14px", background: "#1e3a8a", color: "#ffffff", border: "none", padding: "10px", borderRadius: "6px", cursor: "pointer", fontWeight: "600" }}
+                >
+                  Volver al Login
+                </button>
+              </div>
+            ) : recupToken ? (
+              <form onSubmit={handleActualizarPassword}>
+                <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", padding: "10px 12px", borderRadius: "8px", fontSize: "12px", marginBottom: "14px" }}>
+                  <div>{recupMensaje}</div>
+                  <div style={{ marginTop: "6px", fontSize: "11px", color: "#475569", wordBreak: "break-all" }}>
+                    <strong>Token temporal:</strong> <code>{recupToken.slice(0, 32)}...</code>
+                  </div>
+                </div>
+                <div style={{ marginBottom: "16px" }}>
+                  <label style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Nueva Contraseña (mín. 6 caracteres)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={nuevaPassword}
+                    onChange={(e) => setNuevaPassword(e.target.value)}
+                    placeholder="Ingrese su nueva contraseña"
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", marginTop: "4px" }}
+                  />
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setModalRecuperar(false)}
+                    style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", padding: "8px 16px", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={recupLoading}
+                    style={{ background: "#10b981", color: "#ffffff", border: "none", padding: "8px 16px", borderRadius: "6px", cursor: "pointer", fontSize: "13px", fontWeight: "600" }}
+                  >
+                    {recupLoading ? "Actualizando..." : "Actualizar Contraseña"}
+                  </button>
+                </div>
+              </form>
             ) : (
-              <form onSubmit={handleRecuperar}>
+              <form onSubmit={handleSolicitarToken}>
                 <div style={{ marginBottom: "12px" }}>
                   <label style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Código Universitario</label>
                   <input
@@ -305,20 +428,13 @@ export default function LoginPage() {
                   </button>
                   <button
                     type="submit"
+                    disabled={recupLoading}
                     style={{ background: "#2563eb", color: "#ffffff", border: "none", padding: "8px 16px", borderRadius: "6px", cursor: "pointer", fontSize: "13px", fontWeight: "600" }}
                   >
-                    Enviar Enlace
+                    {recupLoading ? "Validando..." : "Enviar Enlace"}
                   </button>
                 </div>
               </form>
-            )}
-            {recupMensaje && (
-              <button
-                onClick={() => setModalRecuperar(false)}
-                style={{ width: "100%", marginTop: "14px", background: "#1e3a8a", color: "#ffffff", border: "none", padding: "8px", borderRadius: "6px", cursor: "pointer" }}
-              >
-                Volver al Login
-              </button>
             )}
           </div>
         </div>

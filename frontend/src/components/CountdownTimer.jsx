@@ -1,29 +1,70 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Clock, AlertTriangle } from "lucide-react";
+import { api } from "../services/api";
 
 export default function CountdownTimer({ onTimeout, initialSeconds }) {
-  // Leer segundos reales del servidor (guardados al salir de la cola)
   const realSeconds = initialSeconds ?? parseInt(localStorage.getItem("turno_segundos") || "300", 10);
-  const [seconds, setSeconds] = useState(realSeconds);
+  const [seconds, setSeconds] = useState(Number.isFinite(realSeconds) ? realSeconds : 300);
+  const onTimeoutRef = useRef(onTimeout);
+  const timedOutRef = useRef(false);
 
   useEffect(() => {
-    if (seconds <= 0) {
-      if (onTimeout) onTimeout();
-      return;
-    }
+    onTimeoutRef.current = onTimeout;
+  }, [onTimeout]);
 
+  // Sincronizar con el tiempo real del servidor al montar (evita reinicio al pulsar F5)
+  useEffect(() => {
+    let mounted = true;
+    api.getPosicionCola()
+      .then((res) => {
+        if (!mounted) return;
+        if (typeof res?.segundos_restantes === "number") {
+          const seg = Math.max(0, res.segundos_restantes);
+          setSeconds(seg);
+          localStorage.setItem("turno_segundos", String(seg));
+          if (seg <= 0 && !timedOutRef.current) {
+            timedOutRef.current = true;
+            onTimeoutRef.current?.();
+          }
+        }
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        if ((err?.status === 408 || err?.status === 410 || err?.data?.expirado) && !timedOutRef.current) {
+          timedOutRef.current = true;
+          localStorage.setItem("turno_segundos", "0");
+          setSeconds(0);
+          onTimeoutRef.current?.();
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Tick estable de 1 segundo que persiste en localStorage
+  useEffect(() => {
     const timer = setInterval(() => {
-      setSeconds((prev) => prev - 1);
+      setSeconds((prev) => {
+        const next = Math.max(0, prev - 1);
+        localStorage.setItem("turno_segundos", String(next));
+        if (next <= 0 && !timedOutRef.current) {
+          timedOutRef.current = true;
+          clearInterval(timer);
+          setTimeout(() => onTimeoutRef.current?.(), 0);
+        }
+        return next;
+      });
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [seconds, onTimeout]);
+  }, []);
 
   const minutes = Math.floor(seconds / 60);
   const remainingSecs = seconds % 60;
   const formattedTime = `${String(minutes).padStart(2, "0")}:${String(remainingSecs).padStart(2, "0")}`;
 
-  // Determinación de color según urgencia
   let bgStyle = "rgba(16, 185, 129, 0.2)";
   let textStyle = "#34d399";
   let borderStyle = "1px solid rgba(52, 211, 153, 0.4)";
