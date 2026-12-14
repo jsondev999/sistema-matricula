@@ -271,7 +271,7 @@ CASO 12: PRUEBAS DE PROCEDIMIENTOS CRUD (03_stored_procedures.sql)
 Objetivo: Probar operaciones Crear, Leer, Actualizar y Eliminar mediante SPs.
 
 -- Prueba 12.1: CRUD de Estudiante
-CALL sp_estudiante_crear('2026-119999', '79999999', 'Lucía', 'Prueba Auditoría', 'lprueba@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, FALSE, 15.50, @nuevo_est, @c, @m);
+CALL sp_estudiante_crear('2026-119999', '79999999', 'Lucía', 'Prueba Auditoría', 'lprueba@unjbg.edu.pe', '$2y$10$yM07j.YYM1pOJOb8UfUj/uuDd5RD1VGDpBxDTdY.H9f9UOcGtSKZ2', 1, 1, FALSE, 15.50, @nuevo_est, @c, @m);
 SELECT @nuevo_est AS id_creado, @c AS codigo, @m AS mensaje;
 CALL sp_estudiante_obtener(@nuevo_est);
 CALL sp_estudiante_actualizar(@nuevo_est, 'Lucía Elena', 'Prueba Auditoría', 'lprueba@unjbg.edu.pe', 13.20, 'ACTIVO', @c, @m);

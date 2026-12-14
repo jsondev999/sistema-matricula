@@ -120,19 +120,19 @@ INSERT INTO horario_seccion (id_seccion, dia_semana, hora_inicio, hora_fin, aula
 -- Password para todos: '123456' (Hash Bcrypt estándar)
 INSERT INTO estudiante (id_estudiante, codigo, dni, nombres, apellidos, correo_institucional, password_hash, id_escuela, id_sede, es_ingresante, condicion_academica, promedio_ponderado, creditos_permitidos, estado) VALUES
 -- Estudiante 1: Ingresante SIN portafolio (Para probar bloqueo por documentos pendientes)
-(1, '2026-119001', '71000001', 'Juan Carlos', 'Pérez Condori', 'jperezc@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, TRUE, 'REGULAR', 0.00, 23, 'ACTIVO'),
+(1, '2026-119001', '71000001', 'Juan Carlos', 'Pérez Condori', 'jperezc@unjbg.edu.pe', '$2y$10$yM07j.YYM1pOJOb8UfUj/uuDd5RD1VGDpBxDTdY.H9f9UOcGtSKZ2', 1, 1, TRUE, 'REGULAR', 0.00, 23, 'ACTIVO'),
 
 -- Estudiante 2: Ingresante CON portafolio completo (Para probar que pasa a la cola)
-(2, '2026-119002', '71000002', 'María Fernanda', 'Gómez Quispe', 'mgomezq@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, TRUE, 'REGULAR', 0.00, 23, 'ACTIVO'),
+(2, '2026-119002', '71000002', 'María Fernanda', 'Gómez Quispe', 'mgomezq@unjbg.edu.pe', '$2y$10$yM07j.YYM1pOJOb8UfUj/uuDd5RD1VGDpBxDTdY.H9f9UOcGtSKZ2', 1, 1, TRUE, 'REGULAR', 0.00, 23, 'ACTIVO'),
 
 -- Estudiante 3: Regular (Promedio 13.50, límite 23 créditos)
-(3, '2023-119010', '71000003', 'Kevin Arnold', 'Mamani Ticona', 'kmamanit@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, FALSE, 'REGULAR', 13.50, 23, 'ACTIVO'),
+(3, '2023-119010', '71000003', 'Kevin Arnold', 'Mamani Ticona', 'kmamanit@unjbg.edu.pe', '$2y$10$yM07j.YYM1pOJOb8UfUj/uuDd5RD1VGDpBxDTdY.H9f9UOcGtSKZ2', 1, 1, FALSE, 'REGULAR', 13.50, 23, 'ACTIVO'),
 
 -- Estudiante 4: Destacado (Promedio 16.80, límite 28 créditos, opción de adelantar curso)
-(4, '2022-119005', '71000004', 'Andrea Sofía', 'López Ramos', 'alopezr@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, FALSE, 'DESTACADO', 16.80, 28, 'ACTIVO'),
+(4, '2022-119005', '71000004', 'Andrea Sofía', 'López Ramos', 'alopezr@unjbg.edu.pe', '$2y$10$yM07j.YYM1pOJOb8UfUj/uuDd5RD1VGDpBxDTdY.H9f9UOcGtSKZ2', 1, 1, FALSE, 'DESTACADO', 16.80, 28, 'ACTIVO'),
 
 -- Estudiante 5: Especial (Promedio 10.20, límite 11 créditos, pago PENDIENTE para probar bloqueo de pago)
-(5, '2021-119099', '71000005', 'Christian David', 'Huanca Calizaya', 'chuancac@unjbg.edu.pe', '$2y$10$wS9lG6H6Bupx41XpI0G7p.xI9bN52Fh3gV6NlWfVwVv5yI3z6S6Q2', 1, 1, FALSE, 'ESPECIAL', 10.20, 11, 'ACTIVO');
+(5, '2021-119099', '71000005', 'Christian David', 'Huanca Calizaya', 'chuancac@unjbg.edu.pe', '$2y$10$yM07j.YYM1pOJOb8UfUj/uuDd5RD1VGDpBxDTdY.H9f9UOcGtSKZ2', 1, 1, FALSE, 'ESPECIAL', 10.20, 11, 'ACTIVO');
 
 -- 14. DOCUMENTOS DE PORTAFOLIO (Para Estudiante 2 que ya tiene sus 4 requisitos)
 INSERT INTO portafolio_documento (id_estudiante, id_tipo_documento, ruta_archivo, formato, peso_kb, estado) VALUES

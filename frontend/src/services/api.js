@@ -183,5 +183,8 @@ export const api = {
     return handleResponse(res);
   },
 
-  getPdfUrl: (idMatricula) => `${API_BASE_URL}/reportes/generar_ficha.php?id=${idMatricula}&format=html`,
+  getPdfUrl: (idMatricula) => {
+    const token = localStorage.getItem("token") || "";
+    return `${API_BASE_URL}/reportes/generar_ficha.php?id=${idMatricula}&format=html&token=${encodeURIComponent(token)}`;
+  },
 };

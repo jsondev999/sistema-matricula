@@ -37,21 +37,8 @@ if ($proforma['estado'] === 'CONFIRMADA') {
     json_error("La matrícula ya se encuentra confirmada.", 400);
 }
 
-// Asegurar que tenga un registro de pago asociado para la confirmación
-$stmtPago = $pdo->prepare("
-    SELECT id_pago FROM pago_matricula 
-    WHERE id_estudiante = ? AND estado = 'PAGADO' 
-    ORDER BY id_pago DESC LIMIT 1
-");
-$stmtPago->execute([$estudiante['id_estudiante']]);
-$pago = $stmtPago->fetch();
-
-if ($pago) {
-    $stmtSetPago = $pdo->prepare("UPDATE matricula SET id_pago = ? WHERE id_matricula = ?");
-    $stmtSetPago->execute([$pago['id_pago'], $id_proforma]);
-}
-
 // Invocar el procedimiento almacenado transaccional en MySQL
+// (Valida créditos, cruces de horario y pago obligatorio PAGADO/EXONERADO)
 $stmt = $pdo->prepare("CALL sp_confirmar_matricula(:proforma, @codigo, @mensaje)");
 $stmt->execute([':proforma' => $id_proforma]);
 $stmt->closeCursor();

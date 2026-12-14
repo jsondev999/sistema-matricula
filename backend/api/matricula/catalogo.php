@@ -1,7 +1,7 @@
 <?php
 // =============================================================================
 // ENDPOINT: GET /api/matricula/catalogo.php
-// Consulta asignaturas, secciones Grupo A / B, docentes, vacantes y horarios
+// Consulta asignaturas y secciones activas desde vw_catalogo_oferta_academica
 // =============================================================================
 
 require_once __DIR__ . '/../../config/cors.php';
@@ -12,48 +12,67 @@ require_once __DIR__ . '/../../helpers/auth_middleware.php';
 $estudiante = verificar_token();
 $pdo = Database::getConnection();
 
-// 1. Consultar todos los cursos de la oferta activa
-$stmtCursos = $pdo->query("
-    SELECT c.id_curso, c.codigo, c.nombre, c.ciclo, c.creditos, c.horas_teoria, c.horas_practica
-    FROM curso c
-    ORDER BY c.ciclo ASC, c.codigo ASC
+// 1. Consultar toda la oferta académica activa desde la vista consolidada
+$stmtOferta = $pdo->query("
+    SELECT id_seccion, id_curso, codigo_curso, nombre_curso, ciclo, creditos,
+           horas_teoria, horas_practica, grupo, turno,
+           vacantes_totales, vacantes_disponibles, estado_seccion, docente_nombre
+    FROM vw_catalogo_oferta_academica
+    ORDER BY ciclo ASC, codigo_curso ASC, grupo ASC
 ");
-$cursos = $stmtCursos->fetchAll();
+$filasOferta = $stmtOferta->fetchAll();
 
-// 2. Para cada curso, consultar sus secciones (Grupo A y Grupo B) con sus horarios
-$stmtSecciones = $pdo->prepare("
-    SELECT s.id_seccion, s.id_curso, s.grupo, s.turno, s.vacantes_totales, s.vacantes_disponibles, s.estado,
-           d.id_docente, CONCAT(d.apellidos, ', ', d.nombres) AS docente_nombre, d.correo_institucional AS docente_correo
-    FROM seccion s
-    INNER JOIN docente d ON s.id_docente = d.id_docente
+// 2. Consultar todos los horarios del periodo activo en una sola consulta (sin N+1)
+$stmtHorarios = $pdo->query("
+    SELECT hs.id_horario, hs.id_seccion, hs.dia_semana,
+           TIME_FORMAT(hs.hora_inicio, '%H:%i') AS hora_inicio,
+           TIME_FORMAT(hs.hora_fin, '%H:%i') AS hora_fin,
+           hs.aula
+    FROM horario_seccion hs
+    INNER JOIN seccion s ON hs.id_seccion = s.id_seccion
     INNER JOIN periodo_academico p ON s.id_periodo = p.id_periodo
-    WHERE s.id_curso = :id_curso AND p.estado = 'ACTIVO'
-    ORDER BY s.grupo ASC
+    WHERE p.estado = 'ACTIVO'
+    ORDER BY FIELD(hs.dia_semana, 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'), hs.hora_inicio ASC
 ");
+$todosHorarios = $stmtHorarios->fetchAll();
 
-$stmtHorarios = $pdo->prepare("
-    SELECT id_horario, dia_semana, TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio, 
-           TIME_FORMAT(hora_fin, '%H:%i') AS hora_fin, aula
-    FROM horario_seccion
-    WHERE id_seccion = :id_seccion
-    ORDER BY FIELD(dia_semana, 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'), hora_inicio ASC
-");
-
-$catalogo = [];
-
-foreach ($cursos as $c) {
-    $stmtSecciones->execute([':id_curso' => $c['id_curso']]);
-    $secciones = $stmtSecciones->fetchAll();
-
-    $seccionesConHorario = [];
-    foreach ($secciones as $sec) {
-        $stmtHorarios->execute([':id_seccion' => $sec['id_seccion']]);
-        $sec['horarios'] = $stmtHorarios->fetchAll();
-        $seccionesConHorario[] = $sec;
-    }
-
-    $c['secciones'] = $seccionesConHorario;
-    $catalogo[] = $c;
+$horariosPorSeccion = [];
+foreach ($todosHorarios as $h) {
+    $idSec = (int)$h['id_seccion'];
+    unset($h['id_seccion']);
+    $horariosPorSeccion[$idSec][] = $h;
 }
 
-json_response($catalogo);
+// 3. Agrupar secciones por asignatura manteniendo la estructura JSON esperada
+$cursosMap = [];
+foreach ($filasOferta as $row) {
+    $idCurso = (int)$row['id_curso'];
+    if (!isset($cursosMap[$idCurso])) {
+        $cursosMap[$idCurso] = [
+            'id_curso'       => $idCurso,
+            'codigo'         => $row['codigo_curso'],
+            'nombre'         => $row['nombre_curso'],
+            'ciclo'          => (int)$row['ciclo'],
+            'creditos'       => (int)$row['creditos'],
+            'horas_teoria'   => (int)$row['horas_teoria'],
+            'horas_practica' => (int)$row['horas_practica'],
+            'es_adelanto'    => ((int)$row['ciclo'] >= 6),
+            'secciones'      => []
+        ];
+    }
+
+    $idSeccion = (int)$row['id_seccion'];
+    $cursosMap[$idCurso]['secciones'][] = [
+        'id_seccion'           => $idSeccion,
+        'id_curso'             => $idCurso,
+        'grupo'                => $row['grupo'],
+        'turno'                => $row['turno'],
+        'vacantes_totales'     => (int)$row['vacantes_totales'],
+        'vacantes_disponibles' => (int)$row['vacantes_disponibles'],
+        'estado'               => $row['estado_seccion'],
+        'docente_nombre'       => $row['docente_nombre'],
+        'horarios'             => $horariosPorSeccion[$idSeccion] ?? []
+    ];
+}
+
+json_response(array_values($cursosMap));

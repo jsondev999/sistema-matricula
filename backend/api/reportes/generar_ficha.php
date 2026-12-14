@@ -5,6 +5,9 @@
 // =============================================================================
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../helpers/auth_middleware.php';
+
+$estudiante = verificar_token(true);
 
 $id_matricula = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $format       = isset($_GET['format']) ? strtolower($_GET['format']) : 'html';
@@ -17,15 +20,63 @@ if ($id_matricula <= 0) {
 
 $pdo = Database::getConnection();
 
-// Consultar la vista consolidada vw_ficha_matricula
-$stmt = $pdo->prepare("SELECT * FROM vw_ficha_matricula WHERE id_matricula = ?");
-$stmt->execute([$id_matricula]);
+// Consultar la vista consolidada verificando pertenencia y estado CONFIRMADA
+$stmt = $pdo->prepare("
+    SELECT * FROM vw_ficha_matricula
+    WHERE id_matricula = ?
+      AND id_estudiante = ?
+      AND estado_matricula = 'CONFIRMADA'
+");
+$stmt->execute([$id_matricula, $estudiante['id_estudiante']]);
 $registros = $stmt->fetchAll();
 
 if (empty($registros)) {
     http_response_code(404);
-    echo "No se encontraron registros de matrícula confirmada para el ID especificado.";
+    echo "No se encontró una matrícula CONFIRMADA perteneciente a su cuenta para el ID especificado.";
     exit();
+}
+
+function generar_qr_svg(string $codigo): string {
+    $size = 21;
+    $cell = 4;
+    $dim = $size * $cell;
+    $hashBytes = hash('sha256', $codigo ?: 'UNJBG-2026', true);
+    $rects = '';
+
+    $esFinder = static function (int $r, int $c) use ($size): ?bool {
+        $origins = [[0, 0], [0, $size - 7], [$size - 7, 0]];
+        foreach ($origins as [$or, $oc]) {
+            if ($r >= $or && $r < $or + 7 && $c >= $oc && $c < $oc + 7) {
+                $dr = $r - $or;
+                $dc = $c - $oc;
+                if ($dr === 0 || $dr === 6 || $dc === 0 || $dc === 6) return true;
+                if ($dr >= 2 && $dr <= 4 && $dc >= 2 && $dc <= 4) return true;
+                return false;
+            }
+        }
+        return null;
+    };
+
+    for ($r = 0; $r < $size; $r++) {
+        for ($c = 0; $c < $size; $c++) {
+            $finder = $esFinder($r, $c);
+            if ($finder !== null) {
+                $activo = $finder;
+            } else {
+                $idx = ($r * $size + $c);
+                $byte = ord($hashBytes[$idx % 32]);
+                $bit = ($byte >> ($idx % 8)) & 1;
+                $activo = ($bit === 1);
+            }
+            if ($activo) {
+                $x = $c * $cell;
+                $y = $r * $cell;
+                $rects .= "<rect x=\"{$x}\" y=\"{$y}\" width=\"{$cell}\" height=\"{$cell}\" fill=\"#0f172a\"/>";
+            }
+        }
+    }
+
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{$dim}\" height=\"{$dim}\" viewBox=\"0 0 {$dim} {$dim}\" role=\"img\" aria-label=\"QR de verificación\"><rect width=\"{$dim}\" height=\"{$dim}\" fill=\"#ffffff\"/>{$rects}</svg>";
 }
 
 $cabecera = $registros[0];
@@ -273,8 +324,10 @@ if ($format === 'json') {
             <div style="font-size: 9px; margin-top: 4px;">Hash: <?= htmlspecialchars($cabecera['codigo_verificacion']) ?></div>
         </div>
         <div class="qr-placeholder text-center">
-            [ CÓDIGO QR DE VERIFICACIÓN ]<br>
-            UNJBG-VERIFIED-2026
+            <?= generar_qr_svg((string)($cabecera['codigo_verificacion'] ?? '')) ?>
+            <div style="margin-top:4px; font-weight:700; color:#1e3a8a;">
+                VERIFICACIÓN: <?= htmlspecialchars(strtoupper(substr((string)($cabecera['codigo_verificacion'] ?? ''), 0, 12))) ?>
+            </div>
         </div>
     </div>
 </div>

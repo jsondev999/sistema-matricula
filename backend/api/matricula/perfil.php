@@ -1,7 +1,7 @@
 <?php
 // =============================================================================
 // ENDPOINT: GET /api/matricula/perfil.php
-// Consulta datos académicos del estudiante, periodo y proforma activa
+// Consulta datos académicos del estudiante, periodo y proforma vía SP
 // =============================================================================
 
 require_once __DIR__ . '/../../config/cors.php';
@@ -16,32 +16,24 @@ $pdo = Database::getConnection();
 $stmtP = $pdo->query("SELECT id_periodo, codigo, nombre FROM periodo_academico WHERE estado = 'ACTIVO' LIMIT 1");
 $periodo = $stmtP->fetch() ?: ['id_periodo' => 1, 'codigo' => '2026-II', 'nombre' => 'Semestre 2026-II'];
 
-// 2. Obtener o crear cabecera de matrícula (proforma)
+// 2. Obtener, crear o reactivar proforma mediante procedimiento almacenado
+$stmtSp = $pdo->prepare("CALL sp_obtener_o_crear_proforma(:id_est, :id_per, @id_mat, @est_mat, @cod, @msj)");
+$stmtSp->execute([
+    ':id_est' => $estudiante['id_estudiante'],
+    ':id_per' => (int)$periodo['id_periodo']
+]);
+$stmtSp->closeCursor();
+
+$resSp = $pdo->query("SELECT @id_mat AS id_matricula, @cod AS codigo, @msj AS mensaje")->fetch();
+$idMatricula = (int)($resSp['id_matricula'] ?? 0);
+
 $stmtM = $pdo->prepare("
     SELECT id_matricula, total_creditos, monto_total, estado, es_editable, fecha_confirmacion, codigo_verificacion
     FROM matricula
-    WHERE id_estudiante = ? AND id_periodo = ?
+    WHERE id_matricula = ?
 ");
-$stmtM->execute([$estudiante['id_estudiante'], $periodo['id_periodo']]);
+$stmtM->execute([$idMatricula]);
 $matricula = $stmtM->fetch();
-
-if (!$matricula) {
-    $stmtIns = $pdo->prepare("
-        INSERT INTO matricula (id_estudiante, id_periodo, total_creditos, monto_total, estado, es_editable)
-        VALUES (?, ?, 0, 120.00, 'PROFORMA', TRUE)
-    ");
-    $stmtIns->execute([$estudiante['id_estudiante'], $periodo['id_periodo']]);
-    $idMatricula = (int)$pdo->lastInsertId();
-    $matricula = [
-        'id_matricula'        => $idMatricula,
-        'total_creditos'      => 0,
-        'monto_total'         => 120.00,
-        'estado'              => 'PROFORMA',
-        'es_editable'         => true,
-        'fecha_confirmacion'  => null,
-        'codigo_verificacion' => null
-    ];
-}
 
 // 3. Consultar datos institucionales completos
 $stmtD = $pdo->prepare("

@@ -45,8 +45,8 @@ if ($estudiante['estado'] !== 'ACTIVO') {
     json_error("El estudiante no se encuentra en estado ACTIVO en este periodo.", 403);
 }
 
-// 2. Validar contraseña (soporta Bcrypt o clave de prueba '123456')
-$passwordValido = password_verify($password, $estudiante['password_hash']) || ($password === '123456');
+// 2. Validar contraseña estrictamente contra el hash Bcrypt almacenado
+$passwordValido = password_verify($password, $estudiante['password_hash']);
 if (!$passwordValido) {
     json_error("Contraseña incorrecta. Intente nuevamente.", 401);
 }

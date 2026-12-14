@@ -32,9 +32,26 @@ if (!$matricula) {
     json_error("No se encontró una proforma activa para el estudiante.", 404);
 }
 
+// Resolver estado real de pago del estudiante en el periodo activo
+if ($matricula['estado_pago'] === 'PENDIENTE' || $matricula['nro_operacion'] === null) {
+    $stmtPagoReal = $pdo->prepare("
+        SELECT estado, nro_operacion
+        FROM pago_matricula
+        WHERE id_estudiante = ? AND id_periodo = ?
+        ORDER BY FIELD(estado, 'PAGADO', 'EXONERADO', 'PENDIENTE', 'RECHAZADO'), id_pago DESC
+        LIMIT 1
+    ");
+    $stmtPagoReal->execute([$estudiante['id_estudiante'], $matricula['id_periodo']]);
+    $pagoReal = $stmtPagoReal->fetch();
+    if ($pagoReal) {
+        $matricula['estado_pago'] = $pagoReal['estado'];
+        $matricula['nro_operacion'] = $pagoReal['nro_operacion'];
+    }
+}
+
 $id_matricula = $matricula['id_matricula'];
 
-// 2. Obtener lista de cursos y secciones en la proforma
+// 2. Obtener lista de cursos y secciones activas en la proforma
 $stmtDetalle = $pdo->prepare("
     SELECT dm.id_detalle, dm.id_seccion, dm.creditos, dm.estado AS estado_detalle,
            c.id_curso, c.codigo AS curso_codigo, c.nombre AS curso_nombre, c.ciclo,
@@ -45,6 +62,7 @@ $stmtDetalle = $pdo->prepare("
     INNER JOIN curso c ON s.id_curso = c.id_curso
     INNER JOIN docente d ON s.id_docente = d.id_docente
     WHERE dm.id_matricula = ?
+      AND dm.estado <> 'LIBERADO'
     ORDER BY c.ciclo ASC, c.codigo ASC
 ");
 $stmtDetalle->execute([$id_matricula]);
