@@ -12,8 +12,10 @@ export default function ColaVirtualPage() {
   const [posicion, setPosicion] = useState(null);
   const [personasDelante, setPersonasDelante] = useState(0);
   const [totalEnCola, setTotalEnCola] = useState(1);
+  const [estadoTurno, setEstadoTurno] = useState("EN_ESPERA");
   const [turnoActivo, setTurnoActivo] = useState(false);
-  const [segundosRestantes, setSegundosRestantes] = useState(300);
+  const [segundosRestantes, setSegundosRestantes] = useState(60);
+  const [ingresandoMatricula, setIngresandoMatricula] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pollingCount, setPollingCount] = useState(0);
@@ -32,13 +34,17 @@ export default function ColaVirtualPage() {
       setError("");
       setTurnoExpirado(false);
       setTurnoActivo(false);
+      setEstadoTurno("EN_ESPERA");
       const res = await api.ingresarCola();
       const pos = Number(res.posicion || 1);
       setPosicion(pos);
       setPersonasDelante(Math.max(0, pos - 1));
       setTotalEnCola(Math.max(pos, 1));
       if (res.turno_activo) {
-        const seg = res.segundos_restantes ?? 300;
+        const est = res.estado_turno || "TURNO_HABILITADO";
+        const defaultSeg = est === "EN_MATRICULA" ? 300 : 60;
+        const seg = res.segundos_restantes ?? defaultSeg;
+        setEstadoTurno(est);
         setSegundosRestantes(seg);
         localStorage.setItem("turno_segundos", String(seg));
         setTurnoActivo(true);
@@ -46,6 +52,10 @@ export default function ColaVirtualPage() {
     } catch (err) {
       if (err.data?.redirect === "/portafolio") {
         setView("portafolio");
+        return;
+      }
+      if (err.data?.redirect === "/voucher" || err.status === 402) {
+        setView("voucher");
         return;
       }
       setError(err.message || "Error al acceder a la sala de espera.");
@@ -74,7 +84,10 @@ export default function ColaVirtualPage() {
 
         if (res.turno_activo) {
           setError("");
-          const seg = res.segundos_restantes ?? 300;
+          const est = res.estado_turno || "TURNO_HABILITADO";
+          const defaultSeg = est === "EN_MATRICULA" ? 300 : 60;
+          const seg = res.segundos_restantes ?? defaultSeg;
+          setEstadoTurno(est);
           setSegundosRestantes(seg);
           localStorage.setItem("turno_segundos", String(seg));
           setTurnoActivo(true);
@@ -87,6 +100,8 @@ export default function ColaVirtualPage() {
         const redirect = err.data?.redirect;
         if (redirect === "/portafolio") {
           setView("portafolio");
+        } else if (redirect === "/voucher" || err.status === 402) {
+          setView("voucher");
         } else if (redirect === "/confirmacion") {
           setView("confirmacion");
         } else if (redirect === "/cola-virtual" || err.data?.expirado || err.status === 404) {
@@ -125,14 +140,38 @@ export default function ColaVirtualPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnoActivo]);
 
+  const handleIngresarMatricula = async () => {
+    try {
+      setIngresandoMatricula(true);
+      setError("");
+      const res = await api.iniciarMatricula();
+      if (res.redirect === "/confirmacion") {
+        setView("confirmacion");
+        return;
+      }
+      const seg = res.segundos_restantes ?? 300;
+      localStorage.setItem("turno_segundos", String(seg));
+      setView("matricula");
+    } catch (err) {
+      if (err.data?.expirado || err.status === 408) {
+        registrarEnCola();
+      } else {
+        setError(err.message || "No se pudo iniciar la sesión de matrícula.");
+      }
+    } finally {
+      setIngresandoMatricula(false);
+    }
+  };
+
   const formatTime = (secs) => {
     const m = Math.floor(Math.max(0, secs) / 60);
     const s = Math.max(0, secs) % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
-  const isUrgent = turnoActivo && segundosRestantes <= 60;
-  const isMedium = turnoActivo && segundosRestantes <= 120 && segundosRestantes > 60;
+  const isPhaseIngreso = estadoTurno === "TURNO_HABILITADO";
+  const isUrgent = turnoActivo && (isPhaseIngreso ? segundosRestantes <= 20 : segundosRestantes <= 60);
+  const isMedium = turnoActivo && !isUrgent && (isPhaseIngreso ? segundosRestantes <= 35 : segundosRestantes <= 120);
   const timerColor = isUrgent ? "#ef4444" : isMedium ? "#f59e0b" : "#10b981";
   const timerBg = isUrgent ? "rgba(239,68,68,0.15)" : isMedium ? "rgba(245,158,11,0.15)" : "rgba(16,185,129,0.15)";
 
@@ -228,7 +267,9 @@ export default function ColaVirtualPage() {
               {turnoExpirado
                 ? "Su tiempo se agotó. Puede reingresar a la cola recargando la página."
                 : turnoActivo
-                ? "El servidor ha habilitado su acceso. El cronómetro ya está corriendo."
+                ? isPhaseIngreso
+                  ? "El servidor ha habilitado su acceso. Tiene 1 minuto para ingresar al portal de matrícula."
+                  : "Su sesión de matrícula está activa."
                 : "Estamos regulando el ingreso para mantener el portal estable. Tu lugar está reservado."}
             </p>
           </div>
@@ -287,16 +328,18 @@ export default function ColaVirtualPage() {
                   </div>
                   <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "6px", lineHeight: "1.4" }}>
                     {isUrgent
-                      ? "⚠️ ¡Tiempo casi agotado! Ingresa ya."
-                      : "Este reloj continúa corriendo al ingresar a matricularte"}
+                      ? "⚠️ ¡Tiempo casi agotado! Ingresa ya para no perder tu turno."
+                      : isPhaseIngreso
+                      ? "Al ingresar al portal de matrícula iniciará tu contador de 5 minutos"
+                      : "Este reloj continúa corriendo durante su selección de cursos"}
                   </div>
                 </div>
 
                 <button
-                  onClick={() => setView("matricula")}
-                  disabled={segundosRestantes <= 0}
+                  onClick={handleIngresarMatricula}
+                  disabled={segundosRestantes <= 0 || ingresandoMatricula}
                   style={{
-                    background: segundosRestantes <= 0
+                    background: segundosRestantes <= 0 || ingresandoMatricula
                       ? "#9ca3af"
                       : "linear-gradient(135deg, #10b981 0%, #059669 100%)",
                     color: "#ffffff",
@@ -305,31 +348,35 @@ export default function ColaVirtualPage() {
                     borderRadius: "10px",
                     fontSize: isMobile ? "14px" : "16px",
                     fontWeight: "700",
-                    cursor: segundosRestantes <= 0 ? "not-allowed" : "pointer",
+                    cursor: segundosRestantes <= 0 || ingresandoMatricula ? "not-allowed" : "pointer",
                     display: isMobile ? "flex" : "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
                     gap: "10px",
                     width: isMobile ? "100%" : "auto",
-                    boxShadow: segundosRestantes > 0 ? "0 10px 15px -3px rgba(16,185,129,0.4)" : "none"
+                    boxShadow: segundosRestantes > 0 && !ingresandoMatricula ? "0 10px 15px -3px rgba(16,185,129,0.4)" : "none"
                   }}
                 >
-                  <span>{isMobile ? "Ingresar a Matricularme" : "Ingresar a Selección de Cursos"}</span>
+                  <span>
+                    {ingresandoMatricula
+                      ? "Iniciando sesión..."
+                      : isMobile
+                      ? "Ingresar a Matricularme"
+                      : "Ingresar a Selección de Cursos"}
+                  </span>
                   <ArrowRight size={isMobile ? 18 : 20} />
                 </button>
               </div>
             ) : !turnoExpirado ? (
               <div>
-                {/* Vista alineada con mockups/cola.png: Anillo circular + Turno en atención */}
+                {/* Anillo circular único (sin barra horizontal repetitiva) */}
                 <div style={{
-                  display: "grid",
-                  gridTemplateColumns: isMobile ? "1fr" : "auto 1fr",
-                  gap: isMobile ? "20px" : "28px",
+                  display: "flex",
+                  flexDirection: "column",
                   alignItems: "center",
-                  textAlign: isMobile ? "center" : "left",
+                  gap: "16px",
                   marginBottom: "24px"
                 }}>
-                  {/* Anillo circular de turno */}
                   <div style={{ position: "relative", width: "152px", height: "152px", margin: "0 auto" }}>
                     <svg width="152" height="152" viewBox="0 0 152 152" style={{ transform: "rotate(-90deg)" }}>
                       <circle cx="76" cy="76" r={radio} fill="none" stroke="#e2e8f0" strokeWidth="10" />
@@ -366,40 +413,18 @@ export default function ColaVirtualPage() {
                     </div>
                   </div>
 
-                  {/* Número de turno + barra de progreso */}
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "8px" }}>
-                      <span style={{ fontSize: "14px", fontWeight: "600", color: "#475569" }}>
-                        Número de turno
-                      </span>
-                      <span style={{ fontSize: "22px", fontWeight: "800", color: "#0f172a" }}>
-                        N.º {posicion ?? "--"}
-                      </span>
-                    </div>
-
-                    <div style={{ background: "#e2e8f0", borderRadius: "999px", height: "10px", overflow: "hidden", marginBottom: "10px" }}>
-                      <div style={{
-                        width: `${progresoPct}%`,
-                        height: "100%",
-                        background: "linear-gradient(90deg, #2563eb 0%, #3b82f6 100%)",
-                        borderRadius: "999px",
-                        transition: "width 0.6s ease"
-                      }} />
-                    </div>
-
-                    <div style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: isMobile ? "center" : "flex-start",
-                      gap: "8px",
-                      fontSize: "13px",
-                      color: "#475569"
-                    }}>
-                      <Users size={16} color="#2563eb" style={{ flexShrink: 0 }} />
-                      <span>
-                        Hay <strong>{personasDelante}</strong> {personasDelante === 1 ? "estudiante" : "estudiantes"} antes que tú. Mantén esta ventana abierta.
-                      </span>
-                    </div>
+                  <div style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                    fontSize: "14px",
+                    color: "#475569"
+                  }}>
+                    <Users size={16} color="#2563eb" style={{ flexShrink: 0 }} />
+                    <span>
+                      Hay <strong>{personasDelante}</strong> {personasDelante === 1 ? "estudiante" : "estudiantes"} antes que tú. Mantén esta ventana abierta.
+                    </span>
                   </div>
                 </div>
 

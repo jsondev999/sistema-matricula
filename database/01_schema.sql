@@ -143,7 +143,7 @@ CREATE TABLE cola_virtual (
     estado_turno ENUM('EN_ESPERA', 'TURNO_HABILITADO', 'EN_MATRICULA', 'EXPIRADO', 'FINALIZADO') NOT NULL DEFAULT 'EN_ESPERA',
     fecha_ingreso_cola DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     fecha_inicio_turno DATETIME NULL,
-    fecha_expiracion DATETIME NULL, -- fecha_inicio_turno + 300 segundos
+    fecha_expiracion DATETIME NULL, -- 60s en TURNO_HABILITADO, 300s en EN_MATRICULA
     CONSTRAINT fk_cola_estudiante FOREIGN KEY (id_estudiante)
         REFERENCES estudiante(id_estudiante) ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_cola_posicion (posicion, estado_turno)
@@ -257,6 +257,7 @@ CREATE TABLE pago_matricula (
     monto DECIMAL(8,2) NOT NULL DEFAULT 120.00,
     fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     estado ENUM('PENDIENTE', 'PAGADO', 'EXONERADO', 'RECHAZADO') NOT NULL DEFAULT 'PAGADO',
+    ruta_voucher VARCHAR(255) NULL,
     CONSTRAINT fk_pago_estudiante FOREIGN KEY (id_estudiante)
         REFERENCES estudiante(id_estudiante) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_pago_periodo FOREIGN KEY (id_periodo)

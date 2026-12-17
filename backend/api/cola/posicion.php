@@ -79,12 +79,27 @@ if ($cola['estado_turno'] === 'FINALIZADO') {
 if ($cola['estado_turno'] === 'TURNO_HABILITADO' || $cola['estado_turno'] === 'EN_MATRICULA') {
     $segundosRestantes = (int)($cola['segundos_restantes'] ?? 0);
 
+    // Compatibilidad con BD previa: ventana TURNO_HABILITADO máximo 60 segundos
+    if ($cola['estado_turno'] === 'TURNO_HABILITADO' && $segundosRestantes > 60) {
+        $stmtAcotar = $pdo->prepare("
+            UPDATE cola_virtual
+            SET fecha_expiracion = DATE_ADD(NOW(), INTERVAL 60 SECOND)
+            WHERE id_cola = ?
+        ");
+        $stmtAcotar->execute([$cola['id_cola']]);
+        $segundosRestantes = 60;
+    }
+
     if ($segundosRestantes <= 0) {
         $stmtCancel = $pdo->prepare("CALL sp_cancelar_reserva_timeout(:id_est, @cod, @msj)");
         $stmtCancel->execute([':id_est' => $estudiante['id_estudiante']]);
         $stmtCancel->closeCursor();
 
-        json_error("Su tiempo de sesión de 5 minutos ha expirado. Sus reservas temporales han sido liberadas.", 408, [
+        $msgExpiracion = $cola['estado_turno'] === 'TURNO_HABILITADO'
+            ? "Su tiempo de 1 minuto para ingresar al portal ha expirado. Puede reingresar a la cola."
+            : "Su tiempo de sesión de 5 minutos ha expirado. Sus reservas temporales han sido liberadas.";
+
+        json_error($msgExpiracion, 408, [
             'expirado' => true,
             'redirect' => '/cola-virtual'
         ]);
@@ -121,13 +136,13 @@ if ($posicionActual !== $posicion) {
     $posicion = $posicionActual;
 }
 
-// Si llegó al puesto #1, activar el turno inmediatamente con ventana de 300 segundos
+// Si llegó al puesto #1, activar el turno inmediatamente con ventana de 60 segundos para ingresar al portal
 if ($posicion === 1 && $cola['estado_turno'] === 'EN_ESPERA') {
     $stmtActivar = $pdo->prepare("
         UPDATE cola_virtual
         SET estado_turno = 'TURNO_HABILITADO',
             fecha_inicio_turno = NOW(),
-            fecha_expiracion = DATE_ADD(NOW(), INTERVAL 300 SECOND)
+            fecha_expiracion = DATE_ADD(NOW(), INTERVAL 60 SECOND)
         WHERE id_cola = ?
     ");
     $stmtActivar->execute([$cola['id_cola']]);
@@ -137,7 +152,7 @@ if ($posicion === 1 && $cola['estado_turno'] === 'EN_ESPERA') {
         'numero_turno'       => 1,
         'estado_turno'       => 'TURNO_HABILITADO',
         'turno_activo'       => true,
-        'segundos_restantes' => 300,
+        'segundos_restantes' => 60,
         'espera_estimada'    => '¡Es tu turno!',
         'personas_delante'   => 0,
         'total_en_cola'      => max(1, $totalEnCola)

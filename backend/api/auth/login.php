@@ -111,19 +111,44 @@ if (!$dentroCronograma) {
     ]);
 }
 
-// 4. Generar Token de sesión
+// 4. Evaluar si tiene pago de matrícula validado en el periodo activo
+$stmtPer = $pdo->query("SELECT id_periodo FROM periodo_academico WHERE estado = 'ACTIVO' LIMIT 1");
+$periodo = $stmtPer->fetch();
+$idPeriodo = (int)($periodo['id_periodo'] ?? 1);
+
+$stmtPago = $pdo->prepare("
+    SELECT COUNT(*) AS total
+    FROM pago_matricula
+    WHERE id_estudiante = :id_est
+      AND id_periodo = :id_per
+      AND estado IN ('PAGADO', 'EXONERADO')
+");
+$stmtPago->execute([
+    ':id_est' => $estudiante['id_estudiante'],
+    ':id_per' => $idPeriodo
+]);
+$pagoValidado = (int)($stmtPago->fetch()['total'] ?? 0) > 0;
+
+// 5. Generar Token de sesión
 $token = generar_token($estudiante['id_estudiante'], $estudiante['codigo']);
 
 // Eliminar el hash de la respuesta
 unset($estudiante['password_hash']);
 
 // Determinar redirección inicial
-$rutaRedirect = $estudiante['es_ingresante'] ? '/portafolio' : '/cola-virtual';
+if ($estudiante['es_ingresante']) {
+    $rutaRedirect = '/portafolio';
+} elseif (!$pagoValidado) {
+    $rutaRedirect = '/voucher';
+} else {
+    $rutaRedirect = '/cola-virtual';
+}
 
 json_response([
-    'mensaje'      => "Inicio de sesión exitoso. Bienvenido, {$estudiante['nombres']}.",
-    'token'        => $token,
-    'estudiante'   => $estudiante,
-    'es_ingresante'=> (bool)$estudiante['es_ingresante'],
-    'redirect'     => $rutaRedirect
+    'mensaje'       => "Inicio de sesión exitoso. Bienvenido, {$estudiante['nombres']}.",
+    'token'         => $token,
+    'estudiante'    => $estudiante,
+    'es_ingresante' => (bool)$estudiante['es_ingresante'],
+    'pago_validado' => $pagoValidado,
+    'redirect'      => $rutaRedirect
 ]);

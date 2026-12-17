@@ -647,6 +647,7 @@ CREATE PROCEDURE sp_ingresar_cola_virtual(
 proc_label: BEGIN
     DECLARE v_es_ingresante BOOLEAN DEFAULT FALSE;
     DECLARE v_req_completos BOOLEAN DEFAULT FALSE;
+    DECLARE v_pago_validado INT DEFAULT 0;
     DECLARE v_id_cola INT DEFAULT NULL;
     DECLARE v_pos_actual INT DEFAULT NULL;
     DECLARE v_est_actual VARCHAR(20) DEFAULT NULL;
@@ -675,11 +676,26 @@ proc_label: BEGIN
         LEAVE proc_label;
     END IF;
 
+    SELECT id_periodo INTO v_id_periodo FROM periodo_academico WHERE estado = 'ACTIVO' LIMIT 1;
+    SET v_id_periodo = IFNULL(v_id_periodo, 1);
+
     IF v_es_ingresante = TRUE THEN
         SELECT fn_validar_requisitos_completos(p_id_estudiante) INTO v_req_completos;
         IF v_req_completos = FALSE THEN
             SET p_codigo_error = 403;
             SET p_mensaje = 'No puede ingresar a la cola virtual: tiene documentos pendientes en su portafolio.';
+            LEAVE proc_label;
+        END IF;
+    ELSE
+        SELECT COUNT(*) INTO v_pago_validado
+        FROM pago_matricula
+        WHERE id_estudiante = p_id_estudiante
+          AND id_periodo = v_id_periodo
+          AND estado IN ('PAGADO', 'EXONERADO');
+
+        IF v_pago_validado = 0 THEN
+            SET p_codigo_error = 402;
+            SET p_mensaje = 'Debe subir su voucher de pago de matrícula antes de ingresar a la cola virtual.';
             LEAVE proc_label;
         END IF;
     END IF;
@@ -705,10 +721,10 @@ proc_label: BEGIN
 
         IF v_siguiente = 1 THEN
             INSERT INTO cola_virtual (id_estudiante, posicion, estado_turno, fecha_ingreso_cola, fecha_inicio_turno, fecha_expiracion)
-            VALUES (p_id_estudiante, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 300 SECOND));
+            VALUES (p_id_estudiante, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 60 SECOND));
             SET p_posicion = 1;
             SET p_estado_turno = 'TURNO_HABILITADO';
-            SET p_segundos_restantes = 300;
+            SET p_segundos_restantes = 60;
         ELSE
             INSERT INTO cola_virtual (id_estudiante, posicion, estado_turno, fecha_ingreso_cola)
             VALUES (p_id_estudiante, v_siguiente, 'EN_ESPERA', NOW());
@@ -729,8 +745,7 @@ proc_label: BEGIN
     COMMIT;
 
     -- Asegurar proforma activa para el periodo en curso
-    SELECT id_periodo INTO v_id_periodo FROM periodo_academico WHERE estado = 'ACTIVO' LIMIT 1;
-    CALL sp_obtener_o_crear_proforma(p_id_estudiante, IFNULL(v_id_periodo, 1), v_dummy_id, v_dummy_est, v_dummy_cod, v_dummy_msj);
+    CALL sp_obtener_o_crear_proforma(p_id_estudiante, v_id_periodo, v_dummy_id, v_dummy_est, v_dummy_cod, v_dummy_msj);
 
     SET p_codigo_error = 200;
     SET p_mensaje = 'Registrado en sala de espera.';

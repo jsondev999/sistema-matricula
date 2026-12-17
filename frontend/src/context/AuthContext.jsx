@@ -44,8 +44,10 @@ export function AuthProvider({ children }) {
 
     if (res.es_admin) {
       setView("admin-reportes");
-    } else if (res.es_ingresante) {
+    } else if (res.redirect === "/portafolio" || res.es_ingresante) {
       setView("portafolio");
+    } else if (res.redirect === "/voucher") {
+      setView("voucher");
     } else {
       setView("cola");
     }

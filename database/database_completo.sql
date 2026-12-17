@@ -143,7 +143,7 @@ CREATE TABLE cola_virtual (
     estado_turno ENUM('EN_ESPERA', 'TURNO_HABILITADO', 'EN_MATRICULA', 'EXPIRADO', 'FINALIZADO') NOT NULL DEFAULT 'EN_ESPERA',
     fecha_ingreso_cola DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     fecha_inicio_turno DATETIME NULL,
-    fecha_expiracion DATETIME NULL, -- fecha_inicio_turno + 300 segundos
+    fecha_expiracion DATETIME NULL, -- 60s en TURNO_HABILITADO, 300s en EN_MATRICULA
     CONSTRAINT fk_cola_estudiante FOREIGN KEY (id_estudiante)
         REFERENCES estudiante(id_estudiante) ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_cola_posicion (posicion, estado_turno)
@@ -257,6 +257,7 @@ CREATE TABLE pago_matricula (
     monto DECIMAL(8,2) NOT NULL DEFAULT 120.00,
     fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     estado ENUM('PENDIENTE', 'PAGADO', 'EXONERADO', 'RECHAZADO') NOT NULL DEFAULT 'PAGADO',
+    ruta_voucher VARCHAR(255) NULL,
     CONSTRAINT fk_pago_estudiante FOREIGN KEY (id_estudiante)
         REFERENCES estudiante(id_estudiante) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_pago_periodo FOREIGN KEY (id_periodo)
@@ -1102,6 +1103,7 @@ CREATE PROCEDURE sp_ingresar_cola_virtual(
 proc_label: BEGIN
     DECLARE v_es_ingresante BOOLEAN DEFAULT FALSE;
     DECLARE v_req_completos BOOLEAN DEFAULT FALSE;
+    DECLARE v_pago_validado INT DEFAULT 0;
     DECLARE v_id_cola INT DEFAULT NULL;
     DECLARE v_pos_actual INT DEFAULT NULL;
     DECLARE v_est_actual VARCHAR(20) DEFAULT NULL;
@@ -1130,11 +1132,26 @@ proc_label: BEGIN
         LEAVE proc_label;
     END IF;
 
+    SELECT id_periodo INTO v_id_periodo FROM periodo_academico WHERE estado = 'ACTIVO' LIMIT 1;
+    SET v_id_periodo = IFNULL(v_id_periodo, 1);
+
     IF v_es_ingresante = TRUE THEN
         SELECT fn_validar_requisitos_completos(p_id_estudiante) INTO v_req_completos;
         IF v_req_completos = FALSE THEN
             SET p_codigo_error = 403;
             SET p_mensaje = 'No puede ingresar a la cola virtual: tiene documentos pendientes en su portafolio.';
+            LEAVE proc_label;
+        END IF;
+    ELSE
+        SELECT COUNT(*) INTO v_pago_validado
+        FROM pago_matricula
+        WHERE id_estudiante = p_id_estudiante
+          AND id_periodo = v_id_periodo
+          AND estado IN ('PAGADO', 'EXONERADO');
+
+        IF v_pago_validado = 0 THEN
+            SET p_codigo_error = 402;
+            SET p_mensaje = 'Debe subir su voucher de pago de matrícula antes de ingresar a la cola virtual.';
             LEAVE proc_label;
         END IF;
     END IF;
@@ -1160,10 +1177,10 @@ proc_label: BEGIN
 
         IF v_siguiente = 1 THEN
             INSERT INTO cola_virtual (id_estudiante, posicion, estado_turno, fecha_ingreso_cola, fecha_inicio_turno, fecha_expiracion)
-            VALUES (p_id_estudiante, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 300 SECOND));
+            VALUES (p_id_estudiante, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 60 SECOND));
             SET p_posicion = 1;
             SET p_estado_turno = 'TURNO_HABILITADO';
-            SET p_segundos_restantes = 300;
+            SET p_segundos_restantes = 60;
         ELSE
             INSERT INTO cola_virtual (id_estudiante, posicion, estado_turno, fecha_ingreso_cola)
             VALUES (p_id_estudiante, v_siguiente, 'EN_ESPERA', NOW());
@@ -1184,8 +1201,7 @@ proc_label: BEGIN
     COMMIT;
 
     -- Asegurar proforma activa para el periodo en curso
-    SELECT id_periodo INTO v_id_periodo FROM periodo_academico WHERE estado = 'ACTIVO' LIMIT 1;
-    CALL sp_obtener_o_crear_proforma(p_id_estudiante, IFNULL(v_id_periodo, 1), v_dummy_id, v_dummy_est, v_dummy_cod, v_dummy_msj);
+    CALL sp_obtener_o_crear_proforma(p_id_estudiante, v_id_periodo, v_dummy_id, v_dummy_est, v_dummy_cod, v_dummy_msj);
 
     SET p_codigo_error = 200;
     SET p_mensaje = 'Registrado en sala de espera.';
@@ -2338,7 +2354,7 @@ INSERT INTO portafolio_documento (id_estudiante, id_tipo_documento, ruta_archivo
 
 -- 15. REGISTRO DE COLA VIRTUAL INICIAL
 INSERT INTO cola_virtual (id_estudiante, posicion, estado_turno, fecha_ingreso_cola, fecha_inicio_turno, fecha_expiracion) VALUES
-(3, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 300 SECOND)), -- Turno activo (5 min)
+(3, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 60 SECOND)), -- Turno activo (1 min para ingresar al portal)
 (4, 2, 'EN_ESPERA', NOW(), NULL, NULL);
 
 -- 16. REGISTRO DE PROFORMA INICIAL PARA ESTUDIANTE 3 (REGULAR)
@@ -2346,11 +2362,12 @@ INSERT INTO matricula (id_matricula, id_estudiante, id_periodo, id_pago, total_c
 (1, 3, 1, NULL, 0, 120.00, 'PROFORMA', TRUE);
 
 -- 17. PAGOS REGISTRADOS
-INSERT INTO pago_matricula (id_pago, id_estudiante, id_periodo, nro_operacion, monto, estado) VALUES
-(1, 3, 1, 'BN-2026-981245', 120.00, 'PAGADO'),
-(2, 4, 1, 'BN-2026-981246', 120.00, 'PAGADO'),
-(3, 2, 1, 'BN-2026-981247', 120.00, 'PAGADO'),
-(4, 5, 1, 'BN-2026-981248', 120.00, 'PENDIENTE');
+INSERT INTO pago_matricula (id_pago, id_estudiante, id_periodo, nro_operacion, monto, estado, ruta_voucher) VALUES
+(1, 3, 1, 'BN-2026-981245', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2023119010.png'),
+(2, 4, 1, 'BN-2026-981246', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2022119005.png'),
+(3, 2, 1, 'BN-2026-981247', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2026119002.png'),
+(4, 5, 1, 'BN-2026-981248', 120.00, 'PENDIENTE', NULL),
+(5, 1, 1, 'BN-2026-981249', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2026119001.png');
 
 -- =============================================================================
 -- SISTEMA WEB DE MATRÍCULA UNIVERSITARIA - UNJBG
