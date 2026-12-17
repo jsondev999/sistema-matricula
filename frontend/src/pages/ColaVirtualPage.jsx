@@ -12,7 +12,6 @@ export default function ColaVirtualPage() {
   const [posicion, setPosicion] = useState(null);
   const [personasDelante, setPersonasDelante] = useState(0);
   const [totalEnCola, setTotalEnCola] = useState(1);
-  const [esperaEstimada, setEsperaEstimada] = useState("Calculando...");
   const [turnoActivo, setTurnoActivo] = useState(false);
   const [segundosRestantes, setSegundosRestantes] = useState(300);
   const [loading, setLoading] = useState(true);
@@ -69,7 +68,6 @@ export default function ColaVirtualPage() {
         const res = await api.getPosicionCola();
         const pos = res.numero_turno ?? res.posicion;
         setPosicion(pos);
-        setEsperaEstimada(res.espera_estimada || "Calculando...");
         if (res.personas_delante !== undefined) setPersonasDelante(res.personas_delante);
         if (res.total_en_cola !== undefined) setTotalEnCola(res.total_en_cola);
         setPollingCount((prev) => prev + 1);
@@ -395,28 +393,12 @@ export default function ColaVirtualPage() {
                       justifyContent: isMobile ? "center" : "flex-start",
                       gap: "8px",
                       fontSize: "13px",
-                      color: "#475569",
-                      marginBottom: "10px"
+                      color: "#475569"
                     }}>
                       <Users size={16} color="#2563eb" style={{ flexShrink: 0 }} />
                       <span>
                         Hay <strong>{personasDelante}</strong> {personasDelante === 1 ? "estudiante" : "estudiantes"} antes que tú. Mantén esta ventana abierta.
                       </span>
-                    </div>
-
-                    <div style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      background: "#e0f2fe",
-                      color: "#0369a1",
-                      padding: "5px 12px",
-                      borderRadius: "20px",
-                      fontSize: "12px",
-                      fontWeight: "600"
-                    }}>
-                      <Clock size={14} />
-                      <span>Espera estimada: {esperaEstimada}</span>
                     </div>
                   </div>
                 </div>
