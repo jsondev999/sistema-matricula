@@ -1,0 +1,224 @@
+% ==============================================================================
+% EVIDENCIAS DE PRUEBAS DE FUNCIONAMIENTO - SISTEMA WEB DE MATRÍCULA (UNJBG)
+% ==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- Paquetes estándar (compatibles con MiKTeX pdflatex) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{tcolorbox}
+
+% --- Geometría de página ---
+\geometry{
+  top=2cm,
+  bottom=2cm,
+  left=2cm,
+  right=2cm
+}
+
+% --- Colores institucionales ---
+\definecolor{unjbgblue}{RGB}{0,51,102}
+\definecolor{accent}{RGB}{37,99,235}
+\definecolor{bordergray}{RGB}{210,218,228}
+\definecolor{textdark}{RGB}{30,41,59}
+\definecolor{codebg}{RGB}{241,245,249}
+
+% --- Tipografía y espaciado ---
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+\color{textdark}
+
+% --- Encabezados y pies de página ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray} Evidencias de Pruebas de Funcionamiento --- Sistema Web de Matrícula}
+\fancyhead[R]{\footnotesize\color{gray} UNJBG -- ESIS}
+\fancyfoot[C]{\footnotesize\color{gray} Página \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% --- Formato de títulos de Test ---
+\titleformat{\subsection}
+  {\large\bfseries\color{unjbgblue}}
+  {}{0pt}{}
+  [\vspace{2pt}{\color{accent}\titlerule[0.8pt]}]
+\titlespacing*{\subsection}{0pt}{14pt}{8pt}
+
+% --- Hyperref ---
+\hypersetup{
+  colorlinks=true,
+  linkcolor=unjbgblue,
+  urlcolor=accent,
+  pdftitle={Evidencias de Pruebas de Funcionamiento - Sistema Web de Matricula}
+}
+
+% --- Macro para código inline legible (permite salto de línea) ---
+\newcommand{\cod}[1]{{\ttfamily\small\color{unjbgblue}#1}}
+
+% --- Macro para mostrar captura enmarcada sin desbordar página ---
+\newcommand{\captura}[1]{%
+  \nopagebreak[4]%
+  \begin{center}
+    \fcolorbox{bordergray}{white}{%
+      \includegraphics[width=0.93\linewidth,height=0.40\textheight,keepaspectratio]{#1}%
+    }
+  \end{center}
+  \nopagebreak[4]%
+}
+
+\begin{document}
+
+% --- Título Principal ---
+\begin{tcolorbox}[
+  colback=unjbgblue,
+  colframe=unjbgblue,
+  arc=4pt,
+  boxrule=0pt,
+  top=12pt,
+  bottom=12pt,
+  left=14pt,
+  right=14pt
+]
+  {\Large\bfseries\color{white} Evidencias de Pruebas de Funcionamiento --- Sistema Web de Matrícula}
+\end{tcolorbox}
+
+\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 1 --- Inicio de Sesión y Recuperación de Contraseña en 2 Pasos}
+
+\captura{capturas/01_login_recuperacion.png}
+
+\textbf{Explicación:}\\
+En la captura se observa la interfaz principal de inicio de sesión del \textit{Sistema Web de Matrícula \textbullet{} Semestre 2026-II} junto con el modal \textbf{``Restablecer Contraseña''} abierto. El usuario ingresa su \textbf{Código Universitario} (\cod{2023-119010}) y su \textbf{Correo Institucional} (\cod{kmamanit@unjbg.edu.pe}) para presionar \textbf{``Enviar Enlace''}, lo cual valida en MySQL que ambos datos pertenezcan al mismo estudiante antes de emitir un token temporal.
+
+\captura{capturas/01_login_recuperacion-2.png}
+
+\textbf{Explicación:}\\
+Tras verificar la identidad en la base de datos, el sistema avanza al segundo paso (\textbf{``Nueva Contraseña''}), mostrando el recuadro informativo azul con la confirmación (\cod{"Se ha generado un token temporal de restablecimiento para kmamanit@unjbg.edu.pe."}) y el token temporal firmado con HMAC (\cod{Token temporal: \nolinkurl{eyJpZCI6MywiY29kaWdvIjoiMjAyMy0x...}}). Al ingresar una nueva contraseña válida (mínimo 6 caracteres) y presionar \textbf{``Actualizar Contraseña''}, el backend verifica la firma y vigencia del token y actualiza el hash \cod{Bcrypt} en MySQL mediante \cod{sp\_estudiante\_actualizar\_password}.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 2 --- Módulo de Portafolio de Admisión Bloqueado para Ingresante}
+
+\captura{capturas/02_portafolio_bloqueado.png}
+
+\textbf{Explicación:}\\
+Al iniciar sesión como ingresante (\textbf{Juan Carlos Pérez Condori}, código \cod{2026-119001}), el sistema evalúa \cod{fn\_validar\_requisitos\_completos()} y redirige obligatoriamente al \textbf{``Módulo de Portafolio de Admisión (Ingresantes)''}. Se visualiza el indicador amarillo \cod{\textbf{0 de 4 entregados}} y las 4 tarjetas de requisitos obligatorios con botón \textbf{``Adjuntar Archivo''}: \textit{Constancia Oficial de Ingreso}, \textit{DNI (Documento Nacional de Identidad)} (con la indicación de formato JPG o PNG de ambas caras, máx. 2 MB), \textit{Fotografía para Carné Universitario} y \textit{Constancia de Examen de Salud}. En la barra inferior se muestra el estado \textbf{``Expediente Incompleto''} y el botón \textbf{``Acceso Bloqueado''} deshabilitado, impidiendo el ingreso a la cola virtual hasta completar los 4 adjuntos.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 3 --- Carga Completa de Documentos y Desbloqueo del Portafolio}
+
+\captura{capturas/03_portafolio_completo.png}
+
+\textbf{Explicación:}\\
+La captura confirma el registro de los 4 archivos (\cod{148 KB}, \cod{108 KB}, \cod{335 KB} y \cod{88 KB}) en el servidor y en la tabla \cod{portafolio\_documento}. El sistema presenta la alerta verde \cod{"Documento registrado satisfactoriamente en el portafolio."}, actualiza el contador superior a \cod{\textbf{4 de 4 entregados}}, marca cada tarjeta en verde con la etiqueta \cod{\textbf{ENTREGADO}}, su peso en KB y el botón \textbf{``Reemplazar''}. Como resultado de la validación en MySQL, la barra inferior cambia a \textbf{``Expediente Completo (4/4)''} y habilita el botón verde \textbf{``Continuar a Cola Virtual $\rightarrow$''}.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 4 --- Cola Virtual de Espera y Control de Concurrencia}
+
+\captura{capturas/04_cola_en_espera.png}
+
+\textbf{Explicación:}\\
+Para controlar la concurrencia sobre las vacantes, al ingresar la estudiante \textbf{Andrea Sofía López Ramos} (\cod{2022-119005}) mientras otro alumno está siendo atendido, el sistema le asigna la posición \cod{\textbf{TU TURNO N.\textordmasculine{} 2}} dentro de la pantalla \textbf{``Cola de Espera para Matrícula''}. El panel muestra el mensaje \cod{"Hay 1 estudiante antes que tú. Mantén esta ventana abierta."}, las tarjetas \cod{\textbf{TIEMPO POR ESTUDIANTE: 05:00 min}} y \cod{\textbf{POSICIÓN: 2 de 2 (Tu lugar permanece reservado)}}, y la actualización automática en vivo cada 5 segundos (\cod{Sondeo \#5}), evitando la saturación simultánea del catálogo de cursos.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 5 --- Habilitación de Turno Activo con Temporizador en Vivo}
+
+\captura{capturas/05_cola_turno_activo.png}
+
+\textbf{Explicación:}\\
+Cuando el estudiante \textbf{Kevin Arnold Mamani Ticona} (\cod{2023-119010}) llega al primer lugar, la vista cambia al encabezado verde \textbf{``¡ES TU TURNO DE MATRÍCULA!''} mostrando el distintivo \cod{\textbf{TURNO HABILITADO --- TURNO ACTIVO \#01}}, el temporizador sincronizado con el reloj del servidor (\cod{04:01}) y el botón verde \textbf{``Ingresar a Selección de Cursos $\rightarrow$''} para acceder al panel de matrícula.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 6 --- Panel de Matrícula (Estudiante Regular), Reserva de Vacantes y Restricción de Adelanto}
+
+\captura{capturas/06_matricula_regular_adelanto.png}
+
+\textbf{Explicación:}\\
+Se verifica la tarjeta activa \cod{\textbf{Tu clasificación}} $\rightarrow$ \textbf{Regular} (\textit{De 12 a 23 créditos, promedio entre 11.0 y 13.99}) y la bolsa en \cod{\textbf{12 / 23 créditos máx.}} (\cod{Mín: 12 cr.}). Al agregar \cod{IS-501 Base de Datos II (Grupo A)}, el sistema muestra la confirmación verde \cod{"Asignatura y sección agregadas exitosamente con cupo reservado."}, descuenta en vivo las vacantes de esa sección a \cod{\textbf{33 vac.}}, habilita \cod{\textbf{Retirar Curso}} y bloquea la otra sección de la misma asignatura (\cod{+ Ya en Proforma}). A la derecha se dibuja el \cod{\textbf{Horario Semanal Tentativo}} con los 6 bloques programados sin solapamientos, y en la barra inferior se muestran \cod{DERECHO DE MATRÍCULA: S/. 120.00}, \cod{ESTADO DE PAGO: $\checkmark$ PAGADO}, \cod{CRÉDITOS SELECCIONADOS: 12 cr. $\checkmark$ (Válido)} y el botón \cod{\textbf{Confirmar Matrícula $\rightarrow$}} habilitado.
+
+\captura{capturas/06_matricula_regular_adelanto-2.png}
+
+\textbf{Explicación:}\\
+Al desplazarse por el catálogo, se comprueba que los cursos regulares como \cod{IS-505 Estadística y Probabilidades} permiten agregarse (\cod{+ Agregar a Proforma}), mientras que \cod{\textbf{IS-601 Inteligencia Artificial}} \textbf{(Ciclo 6)} aparece marcado con la etiqueta \cod{\textbf{Adelanto \textbullet{} Solo Destacados}} y su botón deshabilitado con el texto \cod{\textbf{+ Solo Destacados}}, aplicando la regla académica para estudiantes \cod{REGULAR}. Además, se aprecia el cambio de color del temporizador superior a alerta roja (\cod{\textbf{TIEMPO RESTANTE: 00:36}}) al aproximarse el vencimiento del turno.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 7 --- Estudiante Destacado, Adelanto de Ciclo Superior y Detección de Cruce Horario}
+
+\captura{capturas/07_destacado_cruce_horario.png}
+
+\textbf{Explicación:}\\
+Al tener la estudiante \textbf{Andrea Sofía López Ramos} (\cod{2022-119005}) la condición \cod{\textbf{DESTACADO}}, el sistema habilita el adelanto del curso de sexto ciclo \cod{IS-601 Inteligencia Artificial}. Al coincidir el horario del día lunes de \cod{08:00} a \cod{10:00} con \cod{IS-501 Base de Datos II (Grupo A)}, la interfaz despliega la alerta roja \cod{\textbf{¡Cruce de horarios detectado!}} (\textit{``Conflicto el LUNES entre Base de Datos II (A) y Inteligencia Artificial (A) (08:00-10:00 / 08:00-10:00).''}) y resalta en rojo las celdas en conflicto dentro de la grilla \cod{Horario Semanal Tentativo}. En la barra inferior se muestran las validaciones \cod{\textbf{8 cr. (Requiere mín. 12)}} y \cod{\textbf{Cruces detectados}}, manteniendo bloqueado el botón \cod{\textbf{Confirmar Matrícula $\rightarrow$}} hasta resolver ambos requisitos.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 8 --- Estudiante Especial (Rango < 12 créditos), Cupo Agotado y Bloqueo por Pago Pendiente}
+
+\captura{capturas/08_especial_pago_pendiente.png}
+
+\textbf{Explicación:}\\
+La captura valida tres reglas simultáneamente en la sesión de \textbf{Christian David Huanca Calizaya} (\cod{2021-119099}, condición \cod{ESPECIAL}):
+\begin{enumerate}[leftmargin=18pt, itemsep=3pt, topsep=4pt]
+  \item \textbf{Rango de créditos Especial:} Con 4 créditos (\cod{IS-504 Sistemas Operativos}), la barra inferior marca \cod{\textbf{4 cr. $\checkmark$ (Válido)}} porque la condición \cod{ESPECIAL} permite matricularse con menos de 12 créditos (1 a 11 créditos).
+  \item \textbf{Control de vacantes en tiempo real:} En la tarjeta inferior de \cod{IS-601 Inteligencia Artificial (Grupo A)} se muestra \cod{\textbf{0 vacantes}} en rojo al haberse agotado los cupos.
+  \item \textbf{Bloqueo por deuda:} Aunque los créditos son válidos, el indicador \cod{\textbf{ESTADO DE PAGO: PENDIENTE}} (\cod{S/. 120.00}) activa la alerta \cod{\textbf{Pago pendiente}} y mantiene deshabilitado el botón \cod{\textbf{Confirmar Matrícula $\rightarrow$}}, impidiendo consolidar la matrícula sin pago registrado.
+\end{enumerate}
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 9 --- Confirmación Transaccional Definitiva e Inmutabilidad de Matrícula}
+
+\captura{capturas/09_confirmacion_exitosa.png}
+
+\textbf{Explicación:}\\
+Al ejecutar la confirmación de \textbf{Kevin Arnold Mamani Ticona} (\cod{2023-119010}) mediante \cod{sp\_confirmar\_matricula} en MySQL, el sistema consolida las vacantes de forma permanente y presenta la pantalla verde \cod{\textbf{¡MATRÍCULA CONFIRMADA EXITOSAMENTE!}}. Se muestran los indicadores \cod{ESTADO ACTUAL: CONFIRMADA}, \cod{TOTAL CRÉDITOS: 12 créditos}, \cod{EDICIÓN DE CURSOS: BLOQUEADA} (respaldado por el trigger de inmutabilidad en BD), el \cod{\textbf{Código de Verificación Oficial: 32CB305C3390BAE4}}, el listado de las \textbf{3 asignaturas consolidadas} (\cod{IS-501}, \cod{IS-502}, \cod{IS-503} --- 4 cr. c/u), la garantía de reserva definitiva y el botón \cod{\textbf{Descargar Ficha Oficial en PDF}}.
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 10 --- Generación de Ficha Oficial de Matrícula con Código QR y Hash SHA-256}
+
+\captura{capturas/10_ficha_oficial_qr.png}
+
+\textbf{Explicación:}\\
+La captura evidencia la generación del comprobante oficial \cod{\textbf{FICHA OFICIAL DE MATRÍCULA - 2026-II}} de la \textit{Universidad Nacional Jorge Basadre Grohmann (Facultad de Ingeniería --- Ingeniería en Informática y Sistemas)} con el botón superior \cod{\textbf{Imprimir / Guardar en PDF}}. Incluye la cabecera completa del estudiante (\cod{2023-119010}, DNI \cod{71000003}, \cod{Mamani Ticona, Kevin Arnold}, condición \cod{REGULAR}, \cod{Sede Central Capanique}, estado \cod{CONFIRMADA}, fecha \cod{2026-12-17 15:15:39} y promedio \cod{13.50}), el detalle de las 3 asignaturas con docentes, horarios y aulas, los totales (\cod{Total Asignaturas: 3}, \cod{Total Créditos: 12}, \cod{Derecho de Matrícula: S/. 120.00}), el hash criptográfico SHA-256 (\cod{\nolinkurl{32cb305c3390bae4645ee1f31ce3338ae509f01b9c023d3a89e8abf1039c6046}}) y el \textbf{código QR vectorial SVG} determinista (\cod{VERIFICACIÓN: 32CB305C3390}).
+
+\vspace{4pt}\hrule\vspace{4pt}
+
+% ==============================================================================
+\subsection*{Test 11 --- Panel Administrativo de Reportes Estadísticos}
+
+\captura{capturas/11_reportes_estadisticos.png}
+
+\textbf{Explicación:}\\
+La captura muestra el acceso exclusivo de Dirección Académica (\cod{\textbf{Panel Administrativo de Reportes \textbullet{} UNJBG - ESIS}}) consultando vistas SQL en tiempo real. En la cabecera se visualizan 4 tarjetas de resumen gerencial (\cod{\textbf{73}} estudiantes activos con 2 ingresantes y 1 bloqueado, \cod{\textbf{2}} matrículas confirmadas con 1 proforma activa, \cod{\textbf{S/. 720.00}} de recaudación confirmada con 1 pago pendiente y \cod{\textbf{344 / 351}} vacantes disponibles con 1 sección crítica/agotada), las 6 pestañas analíticas (\textit{Matriculados por Curso}, \textit{Vacantes y Alertas}, \textit{Pagos y Recaudación}, \textit{Condición y Créditos}, \textit{Portafolio Ingresantes} y \textit{Carga Docente}) y la tabla detallada obtenida directamente de \cod{vw\_reporte\_matriculados\_curso} con confirmados, proformas, porcentaje de ocupación y estado (\cod{ABIERTA}) por asignatura y grupo.
+
+\end{document}
