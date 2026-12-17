@@ -35,15 +35,15 @@ try {
         $kpiCond = $pdo->query("
             SELECT
                 COUNT(*) AS total_estudiantes_activos,
-                SUM(CASE WHEN estado_matricula = 'CONFIRMADA' THEN 1 ELSE 0 END) AS matriculas_confirmadas,
-                SUM(CASE WHEN estado_matricula = 'PROFORMA' THEN 1 ELSE 0 END) AS proformas_activas
+                SUM(CASE WHEN CONVERT(estado_matricula USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CONFIRMADA' THEN 1 ELSE 0 END) AS matriculas_confirmadas,
+                SUM(CASE WHEN CONVERT(estado_matricula USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'PROFORMA' THEN 1 ELSE 0 END) AS proformas_activas
             FROM vw_reporte_condicion_academica
         ")->fetch() ?: [];
 
         $kpiPagos = $pdo->query("
             SELECT
                 IFNULL(SUM(monto_recaudado_efectivo), 0) AS recaudacion_total,
-                SUM(CASE WHEN estado_pago = 'PENDIENTE' THEN 1 ELSE 0 END) AS pagos_pendientes
+                SUM(CASE WHEN CONVERT(estado_pago USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'PENDIENTE' THEN 1 ELSE 0 END) AS pagos_pendientes
             FROM vw_reporte_pagos_recaudacion
         ")->fetch() ?: [];
 
@@ -51,14 +51,14 @@ try {
             SELECT
                 IFNULL(SUM(vacantes_totales), 0) AS vacantes_totales,
                 IFNULL(SUM(vacantes_disponibles), 0) AS vacantes_disponibles,
-                SUM(CASE WHEN nivel_alerta IN ('AGOTADA', 'CRITICA') THEN 1 ELSE 0 END) AS secciones_criticas_o_agotadas
+                SUM(CASE WHEN vacantes_disponibles <= 5 THEN 1 ELSE 0 END) AS secciones_criticas_o_agotadas
             FROM vw_reporte_vacantes_disponibles
         ")->fetch() ?: [];
 
         $kpiPort = $pdo->query("
             SELECT
-                SUM(CASE WHEN estado_portafolio = 'HABILITADO' THEN 1 ELSE 0 END) AS ingresantes_habilitados,
-                SUM(CASE WHEN estado_portafolio = 'BLOQUEADO' THEN 1 ELSE 0 END) AS ingresantes_bloqueados
+                SUM(CASE WHEN documentos_pendientes = 0 THEN 1 ELSE 0 END) AS ingresantes_habilitados,
+                SUM(CASE WHEN documentos_pendientes > 0 THEN 1 ELSE 0 END) AS ingresantes_bloqueados
             FROM vw_reporte_portafolio_ingresantes
         ")->fetch() ?: [];
 
@@ -117,7 +117,7 @@ try {
                 condicion_academica,
                 COUNT(*) AS total_estudiantes,
                 ROUND(AVG(promedio_ponderado), 2) AS promedio_general,
-                SUM(CASE WHEN estado_matricula = 'CONFIRMADA' THEN 1 ELSE 0 END) AS confirmados
+                SUM(CASE WHEN CONVERT(estado_matricula USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CONFIRMADA' THEN 1 ELSE 0 END) AS confirmados
             FROM vw_reporte_condicion_academica
             GROUP BY condicion_academica
             ORDER BY FIELD(condicion_academica, 'DESTACADO', 'REGULAR', 'ESPECIAL')
@@ -125,7 +125,7 @@ try {
 
         $resultado['condicion_detalle'] = $pdo->query("
             SELECT * FROM vw_reporte_condicion_academica
-            ORDER BY FIELD(estado_matricula, 'CONFIRMADA', 'PROFORMA', 'CANCELADA', 'NO_INICIADA'), promedio_ponderado DESC
+            ORDER BY FIELD(CONVERT(estado_matricula USING utf8mb4) COLLATE utf8mb4_unicode_ci, 'CONFIRMADA', 'PROFORMA', 'CANCELADA', 'NO_INICIADA'), promedio_ponderado DESC
             LIMIT 50
         ")->fetchAll();
     }

@@ -7,6 +7,7 @@
 -- =============================================================================
 
 USE sistema_matricula;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------
 -- 1. VISTA OPERATIVA: vw_ficha_matricula
