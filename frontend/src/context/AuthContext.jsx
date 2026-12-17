@@ -42,7 +42,9 @@ export function AuthProvider({ children }) {
     setToken(res.token);
     setUser(res.estudiante);
 
-    if (res.es_ingresante) {
+    if (res.es_admin) {
+      setView("admin-reportes");
+    } else if (res.es_ingresante) {
       setView("portafolio");
     } else {
       setView("cola");

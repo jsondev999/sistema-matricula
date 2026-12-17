@@ -10,10 +10,8 @@ import {
 export default function ColaVirtualPage() {
   const { setView } = useAuth();
   const [posicion, setPosicion] = useState(null);
-  const [turnoEnAtencion, setTurnoEnAtencion] = useState(1);
   const [personasDelante, setPersonasDelante] = useState(0);
   const [totalEnCola, setTotalEnCola] = useState(1);
-  const [esperaEstimada, setEsperaEstimada] = useState("Calculando...");
   const [turnoActivo, setTurnoActivo] = useState(false);
   const [segundosRestantes, setSegundosRestantes] = useState(300);
   const [loading, setLoading] = useState(true);
@@ -68,9 +66,8 @@ export default function ColaVirtualPage() {
     const consultarPosicion = async () => {
       try {
         const res = await api.getPosicionCola();
-        setPosicion(res.posicion);
-        setEsperaEstimada(res.espera_estimada || "Calculando...");
-        if (res.turno_en_atencion !== undefined) setTurnoEnAtencion(res.turno_en_atencion);
+        const pos = res.numero_turno ?? res.posicion;
+        setPosicion(pos);
         if (res.personas_delante !== undefined) setPersonasDelante(res.personas_delante);
         if (res.total_en_cola !== undefined) setTotalEnCola(res.total_en_cola);
         setPollingCount((prev) => prev + 1);
@@ -369,14 +366,14 @@ export default function ColaVirtualPage() {
                     </div>
                   </div>
 
-                  {/* Turno en atención + barra de progreso */}
+                  {/* Número de turno + barra de progreso */}
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "8px" }}>
                       <span style={{ fontSize: "14px", fontWeight: "600", color: "#475569" }}>
-                        Turno en atención
+                        Número de turno
                       </span>
                       <span style={{ fontSize: "22px", fontWeight: "800", color: "#0f172a" }}>
-                        N.º {turnoEnAtencion}
+                        N.º {posicion ?? "--"}
                       </span>
                     </div>
 
@@ -396,28 +393,12 @@ export default function ColaVirtualPage() {
                       justifyContent: isMobile ? "center" : "flex-start",
                       gap: "8px",
                       fontSize: "13px",
-                      color: "#475569",
-                      marginBottom: "10px"
+                      color: "#475569"
                     }}>
                       <Users size={16} color="#2563eb" style={{ flexShrink: 0 }} />
                       <span>
                         Hay <strong>{personasDelante}</strong> {personasDelante === 1 ? "estudiante" : "estudiantes"} antes que tú. Mantén esta ventana abierta.
                       </span>
-                    </div>
-
-                    <div style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      background: "#e0f2fe",
-                      color: "#0369a1",
-                      padding: "5px 12px",
-                      borderRadius: "20px",
-                      fontSize: "12px",
-                      fontWeight: "600"
-                    }}>
-                      <Clock size={14} />
-                      <span>Espera estimada: {esperaEstimada}</span>
                     </div>
                   </div>
                 </div>

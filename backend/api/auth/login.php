@@ -22,6 +22,31 @@ if (empty($codigo) || empty($password)) {
     json_error("Debe ingresar su código universitario y contraseña.", 400);
 }
 
+// Acceso exclusivo de Administrador / Dirección Académica (Panel de Reportes)
+if (strtoupper($codigo) === 'ADMIN') {
+    $adminHash = '$2y$10$q519I/28JIMJnI/vdRC0BeaFYy5Y6az9e9i.chEEEwQlhcP11sW6m'; // admin123
+    if (!password_verify($password, $adminHash)) {
+        json_error("Contraseña de administrador incorrecta.", 401);
+    }
+
+    $tokenAdmin = generar_token_admin();
+    json_response([
+        'mensaje'       => 'Inicio de sesión administrativo exitoso.',
+        'token'         => $tokenAdmin,
+        'es_admin'      => true,
+        'es_ingresante' => false,
+        'redirect'      => '/admin-reportes',
+        'estudiante'    => [
+            'id_estudiante'       => 0,
+            'codigo'              => 'ADMIN',
+            'nombres'             => 'Dirección Académica',
+            'apellidos'           => '(Administrador)',
+            'condicion_academica' => 'ADMIN',
+            'es_admin'            => true
+        ]
+    ]);
+}
+
 $pdo = Database::getConnection();
 
 // 1. Buscar estudiante por código

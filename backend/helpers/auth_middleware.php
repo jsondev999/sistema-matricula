@@ -13,6 +13,20 @@ function generar_token(int $id_estudiante, string $codigo): string {
     $payload = [
         'id'        => $id_estudiante,
         'codigo'    => $codigo,
+        'role'      => 'estudiante',
+        'timestamp' => time()
+    ];
+    $json = json_encode($payload);
+    $b64 = base64_encode($json);
+    $firma = hash_hmac('sha256', $b64, SECRET_KEY);
+    return $b64 . '.' . $firma;
+}
+
+function generar_token_admin(): string {
+    $payload = [
+        'id'        => 0,
+        'codigo'    => 'ADMIN',
+        'role'      => 'admin',
         'timestamp' => time()
     ];
     $json = json_encode($payload);
@@ -88,7 +102,7 @@ function revocar_token_actual(): bool {
     return true;
 }
 
-function verificar_token(bool $allowQueryToken = false): array {
+function validar_payload_token(bool $allowQueryToken = false): array {
     $token = extraer_token_request($allowQueryToken);
     if ($token === '') {
         json_error("Token de autorización no proporcionado o inválido.", 401);
@@ -119,6 +133,15 @@ function verificar_token(bool $allowQueryToken = false): array {
         json_error("La sesión fue cerrada. Inicie sesión nuevamente.", 401);
     }
 
+    return $payload;
+}
+
+function verificar_token(bool $allowQueryToken = false): array {
+    $payload = validar_payload_token($allowQueryToken);
+    if (($payload['role'] ?? 'estudiante') !== 'estudiante') {
+        json_error("Token inválido para operaciones de estudiante.", 403);
+    }
+
     // Verificar en BD que el estudiante siga activo
     $pdo = Database::getConnection();
     $stmt = $pdo->prepare("SELECT id_estudiante, codigo, nombres, apellidos, id_escuela, es_ingresante, condicion_academica, promedio_ponderado, creditos_permitidos, estado FROM estudiante WHERE id_estudiante = ? AND estado = 'ACTIVO'");
@@ -130,4 +153,20 @@ function verificar_token(bool $allowQueryToken = false): array {
     }
 
     return $estudiante;
+}
+
+function verificar_token_admin(): array {
+    $payload = validar_payload_token(false);
+    if (($payload['role'] ?? 'estudiante') !== 'admin') {
+        json_error("Acceso restringido únicamente a Dirección Académica / Administrador.", 403);
+    }
+
+    return [
+        'id_estudiante'       => 0,
+        'codigo'              => 'ADMIN',
+        'role'                => 'admin',
+        'nombres'             => 'Dirección Académica',
+        'apellidos'           => '(Administrador)',
+        'condicion_academica' => 'ADMIN'
+    ];
 }

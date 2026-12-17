@@ -5,6 +5,7 @@ import PortafolioPage from './pages/PortafolioPage';
 import ColaVirtualPage from './pages/ColaVirtualPage';
 import MatriculaPage from './pages/MatriculaPage';
 import ConfirmacionPage from './pages/ConfirmacionPage';
+import AdminReportesPage from './pages/AdminReportesPage';
 
 function App() {
   const { user, view } = useAuth();
@@ -14,8 +15,10 @@ function App() {
     return <LoginPage />;
   }
 
-  // Enrutamiento de vistas según estado del estudiante
+  // Enrutamiento de vistas según rol y estado del estudiante
   switch (view) {
+    case 'admin-reportes':
+      return <AdminReportesPage />;
     case 'portafolio':
       return <PortafolioPage />;
     case 'cola':

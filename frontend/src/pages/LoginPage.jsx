@@ -304,6 +304,13 @@ export default function LoginPage() {
               >
                 ⚠️ <strong>2021-119099</strong> — <span style={{ color: "#c2410c", fontWeight: "600" }}>Especial (11 cr. máx. • Pago pendiente)</span>
               </button>
+              <button
+                type="button"
+                onClick={() => seleccionarCuentaPrueba("ADMIN", "admin123")}
+                style={{ gridColumn: "1 / -1", background: "#eef2ff", border: "1px solid #c7d2fe", borderRadius: "6px", padding: "7px 10px", fontSize: "11px", textAlign: "left", cursor: "pointer" }}
+              >
+                🛡️ <strong>ADMIN</strong> — <span style={{ color: "#3730a3", fontWeight: "700" }}>Dirección Académica (Panel de Reportes • Clave: admin123)</span>
+              </button>
             </div>
           </div>
         </div>

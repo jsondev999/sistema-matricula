@@ -45,17 +45,14 @@ if (!$cola) {
     json_error("No se encuentra registrado en la cola virtual.", 404, ['redirect' => '/cola-virtual']);
 }
 
-// Consultar métricas globales de la cola para la UI
+// Consultar total activo en la cola para la UI
 $stmtStats = $pdo->query("
-    SELECT
-        COUNT(*) AS total_en_cola,
-        MIN(CASE WHEN estado_turno IN ('TURNO_HABILITADO', 'EN_MATRICULA') THEN id_cola END) AS id_cola_atencion
+    SELECT COUNT(*) AS total_en_cola
     FROM cola_virtual
     WHERE estado_turno IN ('EN_ESPERA', 'TURNO_HABILITADO', 'EN_MATRICULA')
 ");
-$statsCola = $stmtStats->fetch() ?: ['total_en_cola' => 0, 'id_cola_atencion' => null];
+$statsCola = $stmtStats->fetch() ?: ['total_en_cola' => 0];
 $totalEnCola = (int)($statsCola['total_en_cola'] ?? 0);
-$turnoEnAtencion = $statsCola['id_cola_atencion'] !== null ? (int)$statsCola['id_cola_atencion'] : (int)$cola['id_cola'];
 
 // 2a. Estados terminales
 if ($cola['estado_turno'] === 'EXPIRADO') {
@@ -67,14 +64,14 @@ if ($cola['estado_turno'] === 'EXPIRADO') {
 
 if ($cola['estado_turno'] === 'FINALIZADO') {
     json_response([
-        'posicion'          => 0,
-        'estado_turno'      => 'FINALIZADO',
-        'turno_activo'      => false,
-        'espera_estimada'   => 'Matrícula completada',
-        'turno_en_atencion' => $turnoEnAtencion,
-        'personas_delante'  => 0,
-        'total_en_cola'     => $totalEnCola,
-        'redirect'          => '/confirmacion'
+        'posicion'         => 0,
+        'numero_turno'     => 0,
+        'estado_turno'     => 'FINALIZADO',
+        'turno_activo'     => false,
+        'espera_estimada'  => 'Matrícula completada',
+        'personas_delante' => 0,
+        'total_en_cola'    => $totalEnCola,
+        'redirect'         => '/confirmacion'
     ]);
 }
 
@@ -95,11 +92,11 @@ if ($cola['estado_turno'] === 'TURNO_HABILITADO' || $cola['estado_turno'] === 'E
 
     json_response([
         'posicion'           => 1,
+        'numero_turno'       => 1,
         'estado_turno'       => $cola['estado_turno'],
         'turno_activo'       => true,
         'segundos_restantes' => $segundosRestantes,
         'espera_estimada'    => '¡Es tu turno!',
-        'turno_en_atencion'  => (int)$cola['id_cola'],
         'personas_delante'   => 0,
         'total_en_cola'      => max(1, $totalEnCola)
     ]);
@@ -137,11 +134,11 @@ if ($posicion === 1 && $cola['estado_turno'] === 'EN_ESPERA') {
 
     json_response([
         'posicion'           => 1,
+        'numero_turno'       => 1,
         'estado_turno'       => 'TURNO_HABILITADO',
         'turno_activo'       => true,
         'segundos_restantes' => 300,
         'espera_estimada'    => '¡Es tu turno!',
-        'turno_en_atencion'  => (int)$cola['id_cola'],
         'personas_delante'   => 0,
         'total_en_cola'      => max(1, $totalEnCola)
     ]);
@@ -152,11 +149,11 @@ $esperaEstimada = $esperaMinutos <= 0 ? "Menos de 1 min" : "Aprox. {$esperaMinut
 
 json_response([
     'posicion'           => $posicion,
+    'numero_turno'       => $posicion,
     'estado_turno'       => 'EN_ESPERA',
     'turno_activo'       => false,
     'segundos_restantes' => null,
     'espera_estimada'    => $esperaEstimada,
-    'turno_en_atencion'  => $turnoEnAtencion,
     'personas_delante'   => $delante,
     'total_en_cola'      => max($posicion, $totalEnCola)
 ]);
