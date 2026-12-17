@@ -1,12 +1,10 @@
-import React, { useState } from "react";
+import React from "react";
 import { useAuth } from "../context/AuthContext";
-import { GraduationCap, LogOut, User, BarChart3 } from "lucide-react";
+import { GraduationCap, LogOut, User } from "lucide-react";
 import CountdownTimer from "./CountdownTimer";
-import ReportesModal from "./ReportesModal";
 
 export default function Navbar({ onTimeout }) {
   const { user, logout, view } = useAuth();
-  const [modalReportes, setModalReportes] = useState(false);
 
   if (!user) return null;
 
@@ -22,7 +20,6 @@ export default function Navbar({ onTimeout }) {
   };
 
   return (
-    <>
     <header style={{
       background: "linear-gradient(90deg, #0f172a 0%, #1e3a8a 100%)",
       color: "#ffffff",
@@ -51,8 +48,8 @@ export default function Navbar({ onTimeout }) {
         <CountdownTimer onTimeout={onTimeout} />
       )}
 
-      {/* User Info, Reportes & Logout */}
-      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+      {/* User Info & Logout */}
+      <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
         <div style={{ textAlign: "right", display: "flex", flexDirection: "column", gap: "2px" }}>
           <div style={{ fontSize: "14px", fontWeight: "600", display: "flex", alignItems: "center", gap: "6px", justifyContent: "flex-end" }}>
             <User size={15} color="#93c5fd" />
@@ -63,29 +60,6 @@ export default function Navbar({ onTimeout }) {
             {getCondicionBadge(user.condicion_academica)}
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setModalReportes(true)}
-          title="Ver Reportes Académicos (Vistas MySQL)"
-          style={{
-            background: "rgba(59, 130, 246, 0.25)",
-            border: "1px solid rgba(147, 197, 253, 0.45)",
-            color: "#dbeafe",
-            padding: "8px 12px",
-            borderRadius: "8px",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-            cursor: "pointer",
-            fontSize: "13px",
-            fontWeight: "600",
-            transition: "all 0.2s ease"
-          }}
-        >
-          <BarChart3 size={16} />
-          <span>Reportes</span>
-        </button>
 
         <button
           onClick={logout}
@@ -112,7 +86,5 @@ export default function Navbar({ onTimeout }) {
         </button>
       </div>
     </header>
-    <ReportesModal isOpen={modalReportes} onClose={() => setModalReportes(false)} />
-    </>
   );
 }

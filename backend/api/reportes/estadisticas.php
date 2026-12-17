@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     json_error("Método no permitido. Utilice GET.", 405);
 }
 
-$estudiante = verificar_token();
+$admin = verificar_token_admin();
 $pdo = Database::getConnection();
 
 $tipo = strtolower(trim($_GET['tipo'] ?? 'todos'));
