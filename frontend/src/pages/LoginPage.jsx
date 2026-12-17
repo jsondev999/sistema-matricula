@@ -302,7 +302,7 @@ export default function LoginPage() {
                 onClick={() => seleccionarCuentaPrueba("2021-119099")}
                 style={{ gridColumn: "1 / -1", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "6px", padding: "6px 10px", fontSize: "11px", textAlign: "left", cursor: "pointer" }}
               >
-                ⚠️ <strong>2021-119099</strong> — <span style={{ color: "#c2410c", fontWeight: "600" }}>Especial (11 cr. máx. • Pago pendiente)</span>
+                ⚠️ <strong>2021-119099</strong> — <span style={{ color: "#c2410c", fontWeight: "600" }}>Especial (11 cr. máx. • Subir voucher / Pago pendiente)</span>
               </button>
               <button
                 type="button"

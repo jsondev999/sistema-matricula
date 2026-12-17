@@ -143,7 +143,7 @@ INSERT INTO portafolio_documento (id_estudiante, id_tipo_documento, ruta_archivo
 
 -- 15. REGISTRO DE COLA VIRTUAL INICIAL
 INSERT INTO cola_virtual (id_estudiante, posicion, estado_turno, fecha_ingreso_cola, fecha_inicio_turno, fecha_expiracion) VALUES
-(3, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 300 SECOND)), -- Turno activo (5 min)
+(3, 1, 'TURNO_HABILITADO', NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 60 SECOND)), -- Turno activo (1 min para ingresar al portal)
 (4, 2, 'EN_ESPERA', NOW(), NULL, NULL);
 
 -- 16. REGISTRO DE PROFORMA INICIAL PARA ESTUDIANTE 3 (REGULAR)
@@ -151,8 +151,9 @@ INSERT INTO matricula (id_matricula, id_estudiante, id_periodo, id_pago, total_c
 (1, 3, 1, NULL, 0, 120.00, 'PROFORMA', TRUE);
 
 -- 17. PAGOS REGISTRADOS
-INSERT INTO pago_matricula (id_pago, id_estudiante, id_periodo, nro_operacion, monto, estado) VALUES
-(1, 3, 1, 'BN-2026-981245', 120.00, 'PAGADO'),
-(2, 4, 1, 'BN-2026-981246', 120.00, 'PAGADO'),
-(3, 2, 1, 'BN-2026-981247', 120.00, 'PAGADO'),
-(4, 5, 1, 'BN-2026-981248', 120.00, 'PENDIENTE');
+INSERT INTO pago_matricula (id_pago, id_estudiante, id_periodo, nro_operacion, monto, estado, ruta_voucher) VALUES
+(1, 3, 1, 'BN-2026-981245', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2023119010.png'),
+(2, 4, 1, 'BN-2026-981246', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2022119005.png'),
+(3, 2, 1, 'BN-2026-981247', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2026119002.png'),
+(4, 5, 1, 'BN-2026-981248', 120.00, 'PENDIENTE', NULL),
+(5, 1, 1, 'BN-2026-981249', 120.00, 'PAGADO', '/uploads/vouchers/voucher_2026119001.png');

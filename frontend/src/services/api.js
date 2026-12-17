@@ -116,6 +116,38 @@ export const api = {
     return handleResponse(res);
   },
 
+  iniciarMatricula: async () => {
+    const res = await fetch(`${API_BASE_URL}/cola/iniciar_matricula.php`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
+  // Pago / Voucher de Matrícula
+  getPagoEstado: async () => {
+    const res = await fetch(`${API_BASE_URL}/pago/estado.php`, {
+      method: "GET",
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
+  subirVoucherPago: async (file, nroOperacion = "") => {
+    const formData = new FormData();
+    formData.append("archivo", file);
+    if (nroOperacion && nroOperacion.trim() !== "") {
+      formData.append("nro_operacion", nroOperacion.trim());
+    }
+
+    const res = await fetch(`${API_BASE_URL}/pago/subir_voucher.php`, {
+      method: "POST",
+      headers: getAuthHeaders(true),
+      body: formData,
+    });
+    return handleResponse(res);
+  },
+
   // Matrícula
   getPerfil: async () => {
     const res = await fetch(`${API_BASE_URL}/matricula/perfil.php`, {
