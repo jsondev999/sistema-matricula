@@ -10,7 +10,6 @@ import {
 export default function ColaVirtualPage() {
   const { setView } = useAuth();
   const [posicion, setPosicion] = useState(null);
-  const [turnoEnAtencion, setTurnoEnAtencion] = useState(1);
   const [personasDelante, setPersonasDelante] = useState(0);
   const [totalEnCola, setTotalEnCola] = useState(1);
   const [esperaEstimada, setEsperaEstimada] = useState("Calculando...");
@@ -68,9 +67,9 @@ export default function ColaVirtualPage() {
     const consultarPosicion = async () => {
       try {
         const res = await api.getPosicionCola();
-        setPosicion(res.posicion);
+        const pos = res.numero_turno ?? res.posicion;
+        setPosicion(pos);
         setEsperaEstimada(res.espera_estimada || "Calculando...");
-        if (res.turno_en_atencion !== undefined) setTurnoEnAtencion(res.turno_en_atencion);
         if (res.personas_delante !== undefined) setPersonasDelante(res.personas_delante);
         if (res.total_en_cola !== undefined) setTotalEnCola(res.total_en_cola);
         setPollingCount((prev) => prev + 1);
@@ -369,14 +368,14 @@ export default function ColaVirtualPage() {
                     </div>
                   </div>
 
-                  {/* Turno en atención + barra de progreso */}
+                  {/* Número de turno + barra de progreso */}
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "8px" }}>
                       <span style={{ fontSize: "14px", fontWeight: "600", color: "#475569" }}>
-                        Turno en atención
+                        Número de turno
                       </span>
                       <span style={{ fontSize: "22px", fontWeight: "800", color: "#0f172a" }}>
-                        N.º {turnoEnAtencion}
+                        N.º {posicion ?? "--"}
                       </span>
                     </div>
 
