@@ -12,8 +12,8 @@ WORKDIR /var/www/html
 # Copiar archivos del backend
 COPY . /var/www/html/
 
-# Crear carpeta de subidas para portafolio y otorgar permisos
-RUN mkdir -p /var/www/html/uploads/portafolio && \
+# Crear carpetas de subidas (portafolio y vouchers) y otorgar permisos
+RUN mkdir -p /var/www/html/uploads/portafolio /var/www/html/uploads/vouchers && \
     chmod -R 777 /var/www/html/uploads
 
 # Configurar Apache para escuchar dinámicamente en el puerto asignado por Railway ($PORT)

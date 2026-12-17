@@ -4,9 +4,11 @@ import { api } from "../services/api";
 
 export default function CountdownTimer({ onTimeout, initialSeconds }) {
   const realSeconds = initialSeconds ?? parseInt(localStorage.getItem("turno_segundos") || "300", 10);
-  const [seconds, setSeconds] = useState(Number.isFinite(realSeconds) ? realSeconds : 300);
+  const initial = Number.isFinite(realSeconds) && realSeconds > 0 ? realSeconds : 300;
+  const [seconds, setSeconds] = useState(initial);
   const onTimeoutRef = useRef(onTimeout);
   const timedOutRef = useRef(false);
+  const syncingRef = useRef(true);
 
   useEffect(() => {
     onTimeoutRef.current = onTimeout;
@@ -15,28 +17,46 @@ export default function CountdownTimer({ onTimeout, initialSeconds }) {
   // Sincronizar con el tiempo real del servidor al montar (evita reinicio al pulsar F5)
   useEffect(() => {
     let mounted = true;
-    api.getPosicionCola()
-      .then((res) => {
+    timedOutRef.current = false;
+    syncingRef.current = true;
+
+    const sincronizarTiempo = async () => {
+      try {
+        const res = await api.getPosicionCola();
         if (!mounted) return;
-        if (typeof res?.segundos_restantes === "number") {
-          const seg = Math.max(0, res.segundos_restantes);
+
+        let segServidor = res?.segundos_restantes;
+        if (res?.estado_turno === "TURNO_HABILITADO") {
+          const initRes = await api.iniciarMatricula();
+          if (!mounted) return;
+          segServidor = initRes?.segundos_restantes ?? 300;
+        }
+
+        if (typeof segServidor === "number") {
+          const seg = Math.max(0, segServidor);
           setSeconds(seg);
           localStorage.setItem("turno_segundos", String(seg));
+          syncingRef.current = false;
           if (seg <= 0 && !timedOutRef.current) {
             timedOutRef.current = true;
             onTimeoutRef.current?.();
           }
+        } else {
+          syncingRef.current = false;
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!mounted) return;
+        syncingRef.current = false;
         if ((err?.status === 408 || err?.status === 410 || err?.data?.expirado) && !timedOutRef.current) {
           timedOutRef.current = true;
           localStorage.setItem("turno_segundos", "0");
           setSeconds(0);
           onTimeoutRef.current?.();
         }
-      });
+      }
+    };
+
+    sincronizarTiempo();
 
     return () => {
       mounted = false;
@@ -47,6 +67,7 @@ export default function CountdownTimer({ onTimeout, initialSeconds }) {
   useEffect(() => {
     const timer = setInterval(() => {
       setSeconds((prev) => {
+        if (syncingRef.current) return prev;
         const next = Math.max(0, prev - 1);
         localStorage.setItem("turno_segundos", String(next));
         if (next <= 0 && !timedOutRef.current) {

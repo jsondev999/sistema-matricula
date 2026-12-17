@@ -13,9 +13,9 @@ require_once __DIR__ . '/../../helpers/auth_middleware.php';
 $estudiante = verificar_token();
 $pdo = Database::getConnection();
 
-// 0. Liberar automáticamente las reservas de turnos expirados mediante SP
+// 0. Liberar automáticamente las reservas de turnos expirados de forma atómica
 $stmtVencidos = $pdo->query("
-    SELECT id_estudiante
+    SELECT id_cola, id_estudiante
     FROM cola_virtual
     WHERE estado_turno IN ('TURNO_HABILITADO', 'EN_MATRICULA')
       AND fecha_expiracion IS NOT NULL
@@ -24,10 +24,21 @@ $stmtVencidos = $pdo->query("
 $vencidos = $stmtVencidos->fetchAll();
 
 if (!empty($vencidos)) {
+    $stmtMarkExp = $pdo->prepare("
+        UPDATE cola_virtual
+        SET estado_turno = 'EXPIRADO'
+        WHERE id_cola = ?
+          AND estado_turno IN ('TURNO_HABILITADO', 'EN_MATRICULA')
+          AND fecha_expiracion IS NOT NULL
+          AND fecha_expiracion <= NOW()
+    ");
     $stmtCancel = $pdo->prepare("CALL sp_cancelar_reserva_timeout(:id_est, @cod, @msj)");
     foreach ($vencidos as $row) {
-        $stmtCancel->execute([':id_est' => (int)$row['id_estudiante']]);
-        $stmtCancel->closeCursor();
+        $stmtMarkExp->execute([(int)$row['id_cola']]);
+        if ($stmtMarkExp->rowCount() > 0) {
+            $stmtCancel->execute([':id_est' => (int)$row['id_estudiante']]);
+            $stmtCancel->closeCursor();
+        }
     }
 }
 
@@ -91,15 +102,48 @@ if ($cola['estado_turno'] === 'TURNO_HABILITADO' || $cola['estado_turno'] === 'E
     }
 
     if ($segundosRestantes <= 0) {
-        $stmtCancel = $pdo->prepare("CALL sp_cancelar_reserva_timeout(:id_est, @cod, @msj)");
-        $stmtCancel->execute([':id_est' => $estudiante['id_estudiante']]);
-        $stmtCancel->closeCursor();
+        $stmtMarkExp = $pdo->prepare("
+            UPDATE cola_virtual
+            SET estado_turno = 'EXPIRADO'
+            WHERE id_cola = ?
+              AND estado_turno IN ('TURNO_HABILITADO', 'EN_MATRICULA')
+              AND fecha_expiracion IS NOT NULL
+              AND fecha_expiracion <= NOW()
+        ");
+        $stmtMarkExp->execute([(int)$cola['id_cola']]);
 
-        $msgExpiracion = $cola['estado_turno'] === 'TURNO_HABILITADO'
-            ? "Su tiempo de 1 minuto para ingresar al portal ha expirado. Puede reingresar a la cola."
-            : "Su tiempo de sesión de 5 minutos ha expirado. Sus reservas temporales han sido liberadas.";
+        if ($stmtMarkExp->rowCount() > 0) {
+            $stmtCancel = $pdo->prepare("CALL sp_cancelar_reserva_timeout(:id_est, @cod, @msj)");
+            $stmtCancel->execute([':id_est' => $estudiante['id_estudiante']]);
+            $stmtCancel->closeCursor();
 
-        json_error($msgExpiracion, 408, [
+            $msgExpiracion = $cola['estado_turno'] === 'TURNO_HABILITADO'
+                ? "Su tiempo de 1 minuto para ingresar al portal ha expirado. Puede reingresar a la cola."
+                : "Su tiempo de sesión de 5 minutos ha expirado. Sus reservas temporales han sido liberadas.";
+
+            json_error($msgExpiracion, 408, [
+                'expirado' => true,
+                'redirect' => '/cola-virtual'
+            ]);
+        }
+
+        // Si otra petición concurrente acaba de renovar/promover el turno, devolver el estado fresco
+        $stmt->execute([$estudiante['id_estudiante']]);
+        $colaFresca = $stmt->fetch();
+        if ($colaFresca && in_array($colaFresca['estado_turno'], ['TURNO_HABILITADO', 'EN_MATRICULA'], true) && (int)$colaFresca['segundos_restantes'] > 0) {
+            json_response([
+                'posicion'           => 1,
+                'numero_turno'       => 1,
+                'estado_turno'       => $colaFresca['estado_turno'],
+                'turno_activo'       => true,
+                'segundos_restantes' => (int)$colaFresca['segundos_restantes'],
+                'espera_estimada'    => '¡Es tu turno!',
+                'personas_delante'   => 0,
+                'total_en_cola'      => max(1, $totalEnCola)
+            ]);
+        }
+
+        json_error("Su turno ha expirado. Puede reingresar a la cola.", 408, [
             'expirado' => true,
             'redirect' => '/cola-virtual'
         ]);

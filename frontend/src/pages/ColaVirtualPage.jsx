@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import Navbar from "../components/Navbar";
@@ -14,6 +14,7 @@ export default function ColaVirtualPage() {
   const [totalEnCola, setTotalEnCola] = useState(1);
   const [estadoTurno, setEstadoTurno] = useState("EN_ESPERA");
   const [turnoActivo, setTurnoActivo] = useState(false);
+  const [registrado, setRegistrado] = useState(false);
   const [segundosRestantes, setSegundosRestantes] = useState(60);
   const [ingresandoMatricula, setIngresandoMatricula] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -22,6 +23,16 @@ export default function ColaVirtualPage() {
   const [turnoExpirado, setTurnoExpirado] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
 
+  const mountedRef = useRef(true);
+  const ingresandoRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 640);
     window.addEventListener("resize", handleResize);
@@ -29,13 +40,16 @@ export default function ColaVirtualPage() {
   }, []);
 
   const registrarEnCola = async () => {
+    if (!mountedRef.current || ingresandoRef.current) return;
     try {
       setLoading(true);
+      setRegistrado(false);
       setError("");
       setTurnoExpirado(false);
       setTurnoActivo(false);
       setEstadoTurno("EN_ESPERA");
       const res = await api.ingresarCola();
+      if (!mountedRef.current || ingresandoRef.current) return;
       const pos = Number(res.posicion || 1);
       setPosicion(pos);
       setPersonasDelante(Math.max(0, pos - 1));
@@ -49,7 +63,9 @@ export default function ColaVirtualPage() {
         localStorage.setItem("turno_segundos", String(seg));
         setTurnoActivo(true);
       }
+      setRegistrado(true);
     } catch (err) {
+      if (!mountedRef.current || ingresandoRef.current) return;
       if (err.data?.redirect === "/portafolio") {
         setView("portafolio");
         return;
@@ -60,7 +76,9 @@ export default function ColaVirtualPage() {
       }
       setError(err.message || "Error al acceder a la sala de espera.");
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -69,13 +87,17 @@ export default function ColaVirtualPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Polling periódico cada 5 segundos cuando está en espera
+  // Polling periódico cada 5 segundos cuando ya fue registrado y está en espera
   useEffect(() => {
-    if (turnoActivo) return;
+    if (!registrado || turnoActivo) return;
+
+    let cancelled = false;
 
     const consultarPosicion = async () => {
+      if (cancelled || !mountedRef.current || ingresandoRef.current) return;
       try {
         const res = await api.getPosicionCola();
+        if (cancelled || !mountedRef.current || ingresandoRef.current) return;
         const pos = res.numero_turno ?? res.posicion;
         setPosicion(pos);
         if (res.personas_delante !== undefined) setPersonasDelante(res.personas_delante);
@@ -97,6 +119,7 @@ export default function ColaVirtualPage() {
           setView("confirmacion");
         }
       } catch (err) {
+        if (cancelled || !mountedRef.current || ingresandoRef.current) return;
         const redirect = err.data?.redirect;
         if (redirect === "/portafolio") {
           setView("portafolio");
@@ -112,25 +135,35 @@ export default function ColaVirtualPage() {
       }
     };
 
-    consultarPosicion();
     const intervalo = setInterval(consultarPosicion, 5000);
-    return () => clearInterval(intervalo);
+    return () => {
+      cancelled = true;
+      clearInterval(intervalo);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnoActivo, setView]);
+  }, [registrado, turnoActivo, setView]);
 
   // Cronómetro regresivo cuando el turno está activo
   useEffect(() => {
     if (!turnoActivo) return;
 
     const tick = setInterval(() => {
+      if (ingresandoRef.current || !mountedRef.current) {
+        return;
+      }
       setSegundosRestantes((prev) => {
+        if (ingresandoRef.current) return prev;
         const next = prev - 1;
         localStorage.setItem("turno_segundos", String(Math.max(0, next)));
         if (next <= 0) {
           clearInterval(tick);
           api.timeoutMatricula()
             .catch(() => {})
-            .finally(() => { registrarEnCola(); });
+            .finally(() => {
+              if (mountedRef.current && !ingresandoRef.current) {
+                registrarEnCola();
+              }
+            });
         }
         return Math.max(0, next);
       });
@@ -141,6 +174,7 @@ export default function ColaVirtualPage() {
   }, [turnoActivo]);
 
   const handleIngresarMatricula = async () => {
+    ingresandoRef.current = true;
     try {
       setIngresandoMatricula(true);
       setError("");
@@ -153,13 +187,16 @@ export default function ColaVirtualPage() {
       localStorage.setItem("turno_segundos", String(seg));
       setView("matricula");
     } catch (err) {
+      ingresandoRef.current = false;
       if (err.data?.expirado || err.status === 408) {
         registrarEnCola();
       } else {
         setError(err.message || "No se pudo iniciar la sesión de matrícula.");
       }
     } finally {
-      setIngresandoMatricula(false);
+      if (mountedRef.current) {
+        setIngresandoMatricula(false);
+      }
     }
   };
 

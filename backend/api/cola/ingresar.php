@@ -13,9 +13,9 @@ require_once __DIR__ . '/../../helpers/auth_middleware.php';
 $estudiante = verificar_token();
 $pdo = Database::getConnection();
 
-// 0a. Limpiar turnos vencidos antes de asignar o consultar posición
+// 0a. Limpiar turnos vencidos de forma atómica (evita race condition si corre en paralelo)
 $stmtVencidos = $pdo->query("
-    SELECT id_estudiante
+    SELECT id_cola, id_estudiante
     FROM cola_virtual
     WHERE estado_turno IN ('TURNO_HABILITADO', 'EN_MATRICULA')
       AND fecha_expiracion IS NOT NULL
@@ -24,10 +24,21 @@ $stmtVencidos = $pdo->query("
 $vencidos = $stmtVencidos->fetchAll();
 
 if (!empty($vencidos)) {
+    $stmtMarkExp = $pdo->prepare("
+        UPDATE cola_virtual
+        SET estado_turno = 'EXPIRADO'
+        WHERE id_cola = ?
+          AND estado_turno IN ('TURNO_HABILITADO', 'EN_MATRICULA')
+          AND fecha_expiracion IS NOT NULL
+          AND fecha_expiracion <= NOW()
+    ");
     $stmtCancel = $pdo->prepare("CALL sp_cancelar_reserva_timeout(:id_est, @cod, @msj)");
     foreach ($vencidos as $row) {
-        $stmtCancel->execute([':id_est' => (int)$row['id_estudiante']]);
-        $stmtCancel->closeCursor();
+        $stmtMarkExp->execute([(int)$row['id_cola']]);
+        if ($stmtMarkExp->rowCount() > 0) {
+            $stmtCancel->execute([':id_est' => (int)$row['id_estudiante']]);
+            $stmtCancel->closeCursor();
+        }
     }
 }
 
