@@ -1,0 +1,474 @@
+% ==============================================================================
+% GUÍA TÉCNICA Y DE SUSTENTACIÓN - MEJORAS IMPLEMENTADAS (UNJBG - ESIS)
+% ==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- Paquetes estándar (compatibles con MiKTeX pdflatex) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{tcolorbox}
+
+% --- Geometría de página ---
+\geometry{
+  top=2cm,
+  bottom=2cm,
+  left=2cm,
+  right=2cm
+}
+
+% --- Colores institucionales ---
+\definecolor{unjbgblue}{RGB}{0,51,102}
+\definecolor{accent}{RGB}{37,99,235}
+\definecolor{bordergray}{RGB}{210,218,228}
+\definecolor{textdark}{RGB}{30,41,59}
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{keywordblue}{RGB}{3,105,161}
+\definecolor{commentgray}{RGB}{100,116,139}
+\definecolor{stringgreen}{RGB}{21,128,61}
+
+% --- Tipografía y espaciado ---
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{2em}
+\color{textdark}
+
+% --- Configuración de Listings (SQL / PHP con tildes UTF-8) ---
+\lstset{
+  basicstyle=\footnotesize\ttfamily,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{bordergray},
+  keywordstyle=\bfseries\color{keywordblue},
+  commentstyle=\itshape\color{commentgray},
+  stringstyle=\color{stringgreen},
+  breaklines=true,
+  breakatwhitespace=true,
+  columns=flexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=2,
+  aboveskip=6pt,
+  belowskip=8pt,
+  literate=
+    {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+    {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+    {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {¿}{{?`}}1 {¡}{{!`}}1 {º}{{\textordmasculine}}1
+}
+
+% --- Encabezados y pies de página ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray} Guía Técnica y de Sustentación --- Mejoras Implementadas}
+\fancyhead[R]{\footnotesize\color{gray} UNJBG -- ESIS}
+\fancyfoot[C]{\footnotesize\color{gray} Página \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% --- Formato de títulos ---
+\titleformat{\section}
+  {\Large\bfseries\color{unjbgblue}}
+  {}{0pt}{}
+  [\vspace{2pt}{\color{accent}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{unjbgblue}}
+  {}{0pt}{}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+
+% --- Hyperref ---
+\hypersetup{
+  colorlinks=true,
+  linkcolor=unjbgblue,
+  urlcolor=accent,
+  pdftitle={Guia Tecnica y de Sustentacion - Sistema Web de Matricula}
+}
+
+% --- Macro inline legible (con salto de línea automático) ---
+\newcommand{\cod}[1]{{\ttfamily\small\color{unjbgblue}#1}}
+
+\begin{document}
+
+% --- Cabecera Principal ---
+\begin{tcolorbox}[
+  colback=unjbgblue,
+  colframe=unjbgblue,
+  arc=4pt,
+  boxrule=0pt,
+  top=12pt,
+  bottom=12pt,
+  left=14pt,
+  right=14pt
+]
+  {\Large\bfseries\color{white} Guía Técnica y de Sustentación --- Mejoras Implementadas}\\[4pt]
+  {\small\color{white!85!unjbgblue} Sistema Web de Matrícula Universitaria \textbullet{} UNJBG -- ESIS}
+\end{tcolorbox}
+
+Este documento resume \textbf{de qué trata cada módulo implementado recientemente}, \textbf{por qué se construyó}, \textbf{cómo funciona internamente} y los \textbf{fragmentos de código clave} para que puedas explicarlo con seguridad durante la sustentación.
+
+% ==============================================================================
+\section*{Panorama General de la Arquitectura}
+
+El sistema sigue una \textbf{arquitectura cliente-servidor desacoplada en 3 capas}, \textbf{sin ningún ORM} (todo en PHP 8 puro con PDO + MySQL 8 InnoDB):
+
+\begin{tcolorbox}[colback=codebg, colframe=bordergray, boxrule=0.6pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt]
+\begin{enumerate}[leftmargin=18pt, itemsep=3pt, topsep=2pt]
+  \item \textbf{Frontend (React 19 + Vite):} realiza peticiones REST (JSON / Multipart + Bearer Token HMAC).
+  \item \textbf{Backend (PHP 8.2 Puro + PDO Singleton):} ejecuta llamadas directas \cod{CALL sp\_*()}, consultas a vistas \cod{SELECT vw\_*} y funciones \cod{fn\_*()}.
+  \item \textbf{Base de Datos (MySQL 8.0 InnoDB en 3FN):} 19 tablas (incluye \cod{auditoria\_matricula}), 3 funciones almacenadas (\cod{fn\_*}), 19 procedimientos almacenados (\cod{sp\_*}), 9 triggers (\cod{trg\_*}) y 8 vistas (\cod{vw\_*}).
+\end{enumerate}
+\end{tcolorbox}
+
+\textbf{¿Por qué así?}
+\begin{itemize}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{PHP puro con PDO} evita la sobrecarga de un framework u ORM y demuestra conexión directa segura mediante \textit{Prepared Statements} nativos (\cod{PDO::ATTR\_EMULATE\_PREPARES => false}).
+  \item \textbf{La lógica crítica vive en MySQL} (procedimientos con transacciones ACID, funciones y triggers), por lo que aunque lleguen varias peticiones al mismo tiempo, la base de datos garantiza integridad total.
+\end{itemize}
+
+% ==============================================================================
+\section*{1. Tabla \cod{auditoria\_matricula} y los 9 Triggers en MySQL}
+
+\textbf{Archivos:} \cod{database/01\_schema.sql}, \cod{database/04\_triggers.sql}
+
+\subsection*{¿De qué trata y por qué se implementó?}
+\begin{enumerate}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item En un sistema universitario real es obligatorio demostrar \textbf{inmutabilidad} (nadie puede alterar una matrícula confirmada) e \textbf{integridad automática} (no puede haber vacantes negativas ni horarios invertidos) a nivel de motor de base de datos, no solo en el frontend.
+  \item Además, faltaba trazabilidad: la tabla \cod{auditoria\_matricula} guarda automáticamente cada cambio relevante de la matrícula (\cod{CREACION\_PROFORMA}, \cod{ACTUALIZACION\_CREDITOS}, \cod{CONFIRMACION}, \cod{CANCELACION\_TIMEOUT}, \cod{REACTIVACION\_PROFORMA}, \cod{ANULACION}) sin que PHP tenga que insertar nada manualmente.
+\end{enumerate}
+
+\subsection*{Los 9 Triggers implementados}
+\begin{itemize}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{Inmutabilidad (3):} \cod{trg\_matricula\_bloquear\_edicion} (\cod{BEFORE UPDATE} en \cod{matricula}), \cod{trg\_detalle\_proteger\_confirmada\_ins} (\cod{BEFORE INSERT} en \cod{detalle\_matricula}), \cod{trg\_detalle\_proteger\_confirmada\_del} (\cod{BEFORE DELETE} en \cod{detalle\_matricula}).
+  \item \textbf{Integridad de vacantes (2):} \cod{trg\_seccion\_validar\_vacantes\_ins} y \cod{trg\_seccion\_validar\_vacantes\_upd} (impiden vacantes $< 0$ o $>$ total y cierran/abren la sección automáticamente).
+  \item \textbf{Horarios válidos (2):} \cod{trg\_horario\_validar\_horas\_ins} y \cod{trg\_horario\_validar\_horas\_upd} (\cod{hora\_fin > hora\_inicio}).
+  \item \textbf{Auditoría automática (2):} \cod{trg\_matricula\_auditoria\_ins} (\cod{AFTER INSERT}) y\\ \cod{trg\_matricula\_auditoria\_upd} (\cod{AFTER UPDATE}).
+\end{itemize}
+
+\subsection*{Código clave (\cod{database/04\_triggers.sql})}
+\begin{lstlisting}[language=SQL]
+-- Bloquea cualquier edición directa si la matrícula ya está CONFIRMADA o ANULADA
+CREATE TRIGGER trg_matricula_bloquear_edicion
+BEFORE UPDATE ON matricula
+FOR EACH ROW
+BEGIN
+    IF OLD.estado IN ('CONFIRMADA', 'ANULADA') THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Operación denegada: una matrícula CONFIRMADA o ANULADA es inmutable y no admite modificaciones.';
+    END IF;
+END$$
+\end{lstlisting}
+
+\begin{lstlisting}[language=SQL]
+-- Alimenta automáticamente la tabla auditoria_matricula al confirmar, cancelar o cambiar créditos
+CREATE TRIGGER trg_matricula_auditoria_upd
+AFTER UPDATE ON matricula
+FOR EACH ROW
+BEGIN
+    DECLARE v_accion VARCHAR(30);
+    DECLARE v_detalle VARCHAR(255);
+
+    IF NEW.estado <> OLD.estado THEN
+        IF NEW.estado = 'CONFIRMADA' THEN
+            SET v_accion = 'CONFIRMACION';
+            SET v_detalle = CONCAT('Matrícula confirmada con ', NEW.total_creditos, ' créditos. Pago ID: ', IFNULL(NEW.id_pago, 'N/A'));
+        ELSEIF NEW.estado = 'CANCELADA' THEN
+            SET v_accion = 'CANCELACION_TIMEOUT';
+            SET v_detalle = 'Proforma cancelada por expiración de turno o timeout.';
+        -- ... otros estados ...
+        END IF;
+
+        INSERT INTO auditoria_matricula (
+            id_matricula, id_estudiante, accion, estado_anterior, estado_nuevo, total_creditos, detalle
+        ) VALUES (
+            NEW.id_matricula, NEW.id_estudiante, v_accion, OLD.estado, NEW.estado, NEW.total_creditos, v_detalle
+        );
+    ELSEIF NEW.total_creditos <> OLD.total_creditos THEN
+        INSERT INTO auditoria_matricula (
+            id_matricula, id_estudiante, accion, estado_anterior, estado_nuevo, total_creditos, detalle
+        ) VALUES (
+            NEW.id_matricula, NEW.id_estudiante, 'ACTUALIZACION_CREDITOS', OLD.estado, NEW.estado, NEW.total_creditos,
+            CONCAT('Créditos modificados de ', OLD.total_creditos, ' a ', NEW.total_creditos)
+        );
+    END IF;
+END$$
+\end{lstlisting}
+
+% ==============================================================================
+\section*{2. 19 Procedimientos Almacenados (Transaccionales, Operativos y CRUD)}
+
+\textbf{Archivos:} \cod{database/03\_stored\_procedures.sql}, \cod{backend/api/matricula/agregar\_curso.php}
+
+\subsection*{¿De qué trata y por qué se implementó?}
+Originalmente el backend hacía varios \cod{INSERT}/\cod{UPDATE} sueltos y faltaban CRUDs almacenados en MySQL. Se completó una suite de \textbf{19 Stored Procedures} divididos en 3 bloques, y se migró el PHP para que llame a los SPs usando parámetros \cod{OUT} (\cod{@codigo}, \cod{@mensaje}):
+
+\begin{enumerate}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{5 Transaccionales de negocio:}
+  \begin{itemize}[leftmargin=14pt, itemsep=2pt]
+    \item \cod{sp\_determinar\_limite\_creditos}: clasifica en \cod{ESPECIAL} (1--11 cr.), \cod{REGULAR} (12--23 cr.) o \cod{DESTACADO} ($\ge 14.0$: hasta 28 cr. y adelanto).
+    \item \cod{sp\_matricular\_curso}: reserva cupo con \textbf{bloqueo pesimista (\cod{SELECT ... FOR UPDATE})}, valida adelanto de ciclo $\ge 6$, evita duplicado de curso y controla el tope de créditos.
+    \item \cod{sp\_desmatricular\_curso}: retira el curso y restituye la vacante con \cod{FOR UPDATE}.
+    \item \cod{sp\_confirmar\_matricula}: valida mínimo de créditos, ejecuta \cod{fn\_validar\_cruces\_horario}, verifica pago \cod{PAGADO}/\cod{EXONERADO}, genera hash \textbf{SHA-256} único y consolida la matrícula como inmutable.
+    \item \cod{sp\_cancelar\_reserva\_timeout}: si vence el tiempo, libera las vacantes reservadas, pasa la proforma a \cod{CANCELADA} y marca el turno como \cod{EXPIRADO}.
+  \end{itemize}
+  \item \textbf{3 Operativos (nuevos):}
+  \begin{itemize}[leftmargin=14pt, itemsep=2pt]
+    \item \cod{sp\_registrar\_documento\_portafolio}: inserta/reemplaza documento del ingresante y evalúa si completó los 4 requisitos.
+    \item \cod{sp\_obtener\_o\_crear\_proforma}: obtiene la matrícula activa o reactiva una proforma cancelada.
+    \item \cod{sp\_ingresar\_cola\_virtual}: valida portafolio de ingresante o voucher pagado de estudiante regular/especial/destacado y asigna turno en cola con \cod{FOR UPDATE}.
+  \end{itemize}
+  \item \textbf{11 CRUD de entidades maestras (nuevos):}
+  \begin{itemize}[leftmargin=14pt, itemsep=2pt]
+    \item \textbf{Estudiante:} \cod{sp\_estudiante\_crear}, \cod{sp\_estudiante\_obtener}, \cod{sp\_estudiante\_actualizar}, \cod{sp\_estudiante\_eliminar} (baja lógica a \cod{INACTIVO}).
+    \item \textbf{Curso:} \cod{sp\_curso\_crear}, \cod{sp\_curso\_listar}, \cod{sp\_curso\_actualizar}, \cod{sp\_curso\_eliminar}.
+    \item \textbf{Sección:} \cod{sp\_seccion\_crear}, \cod{sp\_seccion\_actualizar\_vacantes} (recalcula vacantes respetando cupos ya ocupados).
+    \item \textbf{Pago:} \cod{sp\_pago\_registrar}.
+  \end{itemize}
+\end{enumerate}
+
+\subsection*{¿Cómo evita sobrecupos cuando dos alumnos eligen la última vacante a la vez?}
+Con \cod{START TRANSACTION} + \cod{SELECT ... FOR UPDATE}: MySQL \textbf{bloquea exclusivamente la fila de esa sección} hasta que termine el primer alumno (\cod{COMMIT}). El segundo alumno espera milisegundos, lee \cod{vacantes\_disponibles = 0} y recibe código \cod{409} (``Vacantes agotadas'').
+
+\subsection*{Código clave (\cod{03\_stored\_procedures.sql} y \cod{agregar\_curso.php})}
+\begin{lstlisting}[language=SQL]
+START TRANSACTION;
+
+-- Bloqueo pesimista a nivel de fila sobre la sección solicitada
+SELECT s.id_curso, s.vacantes_disponibles, s.estado, c.creditos, c.ciclo
+INTO v_id_curso, v_vacantes_disponibles, v_estado_seccion, v_creditos_curso, v_ciclo_curso
+FROM seccion s
+INNER JOIN curso c ON s.id_curso = c.id_curso
+WHERE s.id_seccion = p_id_seccion
+FOR UPDATE;
+
+IF v_ciclo_curso >= 6 AND v_condicion_academica <> 'DESTACADO' THEN
+    ROLLBACK;
+    SET p_codigo_error = 403;
+    SET p_mensaje = 'Solo estudiantes con condición DESTACADO (promedio >= 14.0) pueden adelantar cursos de ciclos superiores.';
+    LEAVE proc_label;
+END IF;
+
+IF v_vacantes_disponibles <= 0 OR v_estado_seccion = 'CERRADA' THEN
+    ROLLBACK;
+    SET p_codigo_error = 409;
+    SET p_mensaje = 'Vacantes agotadas para la sección seleccionada.';
+    LEAVE proc_label;
+END IF;
+\end{lstlisting}
+
+\begin{lstlisting}[language=PHP]
+// Así invoca PHP al Stored Procedure y lee sus variables de salida (sin ORM)
+$stmt = $pdo->prepare("CALL sp_matricular_curso(:proforma, :seccion, @codigo, @mensaje)");
+$stmt->execute([
+    ':proforma' => $id_proforma,
+    ':seccion'  => $id_seccion
+]);
+$stmt->closeCursor();
+
+$res = $pdo->query("SELECT @codigo AS codigo, @mensaje AS mensaje")->fetch();
+\end{lstlisting}
+
+% ==============================================================================
+\section*{3. Las 8 Vistas SQL y el Panel Exclusivo de Administrador}
+
+\textbf{Archivos:} \cod{database/05\_views.sql}, \cod{backend/api/reportes/estadisticas.php},\\ \cod{frontend/src/pages/AdminReportesPage.jsx}
+
+\subsection*{¿De qué trata y por qué se implementó?}
+\begin{itemize}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{2 Vistas Operativas:}
+  \begin{enumerate}[leftmargin=14pt, itemsep=2pt]
+    \item \cod{vw\_ficha\_matricula}: consolida datos del alumno, facultad, escuela, cursos, docentes y horarios (\cod{GROUP\_CONCAT}) en una sola vista para emitir la Ficha Oficial.
+    \item \cod{vw\_catalogo\_oferta\_academica}: expone la oferta académica del periodo activo para que \cod{catalogo.php} no repita JOINs complejos.
+  \end{enumerate}
+  \item \textbf{6 Vistas de Reportes Gerenciales (\cod{vw\_reporte\_*}):}
+  \begin{enumerate}[leftmargin=14pt, itemsep=2pt]
+    \item \cod{vw\_reporte\_matriculados\_curso}: confirmados, reservas en proforma y porcentaje de ocupación por sección.
+    \item \cod{vw\_reporte\_vacantes\_disponibles}: monitoreo con alertas automáticas (\cod{AGOTADA}, \cod{CRITICA}, \cod{DISPONIBLE}).
+    \item \cod{vw\_reporte\_pagos\_recaudacion}: recaudación efectiva y pagos pendientes.
+    \item \cod{vw\_reporte\_condicion\_academica}: clasificación de estudiantes (\cod{ESPECIAL}, \cod{REGULAR}, \cod{DESTACADO}), promedio y créditos.
+    \item \cod{vw\_reporte\_portafolio\_ingresantes}: control de ingresantes habilitados vs. bloqueados.
+    \item \cod{vw\_reporte\_carga\_docente}: secciones, horas semanales y total de alumnos por docente.
+  \end{enumerate}
+\end{itemize}
+
+\textbf{¿Por qué se movieron los reportes al usuario \cod{ADMIN}?}\\
+Un estudiante no debe ver recaudación económica ni datos globales de otros alumnos. Por eso se retiró el botón ``Reportes'' del panel del estudiante y se creó el rol exclusivo \cod{ADMIN} (\cod{admin123}) en \cod{login.php}, protegido en el servidor con \cod{verificar\_token\_admin()}, que abre \cod{AdminReportesPage.jsx}.
+
+\textbf{¿Cómo se corrigió el Error 1270 (\cod{Illegal mix of collations})?}\\
+En MariaDB/XAMPP, comparar literales de texto dentro de vistas con distinto \textit{collation} (\cod{utf8mb4\_general\_ci} vs. \cod{utf8mb4\_unicode\_ci}) generaba el error \cod{1270}. Se resolvió agregando \cod{SET NAMES utf8mb4 COLLATE utf8mb4\_unicode\_ci;} al script SQL y normalizando las comparaciones en \cod{estadisticas.php} con \cod{CONVERT(... USING utf8mb4) COLLATE utf8mb4\_unicode\_ci}.
+
+\subsection*{Código clave (\cod{05\_views.sql} y \cod{estadisticas.php})}
+\begin{lstlisting}[language=SQL]
+CREATE VIEW vw_reporte_matriculados_curso AS
+SELECT
+    sec.id_seccion, p.codigo AS codigo_periodo, c.codigo AS codigo_curso,
+    c.nombre AS nombre_curso, c.ciclo, c.creditos, sec.grupo, sec.turno,
+    CONCAT(d.apellidos, ', ', d.nombres) AS docente_nombre,
+    sec.vacantes_totales, sec.vacantes_disponibles,
+    SUM(CASE WHEN m.estado = 'CONFIRMADA' AND dm.estado = 'CONFIRMADO' THEN 1 ELSE 0 END) AS matriculados_confirmados,
+    SUM(CASE WHEN m.estado = 'PROFORMA' AND dm.estado = 'RESERVADO_TEMPORAL' THEN 1 ELSE 0 END) AS reservas_en_proforma,
+    ROUND(((sec.vacantes_totales - sec.vacantes_disponibles) / sec.vacantes_totales) * 100, 2) AS porcentaje_ocupacion,
+    sec.estado AS estado_seccion
+FROM seccion sec
+INNER JOIN curso c ON sec.id_curso = c.id_curso
+INNER JOIN periodo_academico p ON sec.id_periodo = p.id_periodo
+INNER JOIN docente d ON sec.id_docente = d.id_docente
+LEFT JOIN detalle_matricula dm ON sec.id_seccion = dm.id_seccion
+LEFT JOIN matricula m ON dm.id_matricula = m.id_matricula
+WHERE p.estado = 'ACTIVO'
+GROUP BY sec.id_seccion, p.codigo, c.codigo, c.nombre, c.ciclo, c.creditos,
+         sec.grupo, sec.turno, d.apellidos, d.nombres, sec.vacantes_totales,
+         sec.vacantes_disponibles, sec.estado;
+\end{lstlisting}
+
+\begin{lstlisting}[language=PHP]
+// Solo accesible con token de rol 'admin'
+$admin = verificar_token_admin();
+
+$kpiCond = $pdo->query("
+    SELECT
+        COUNT(*) AS total_estudiantes_activos,
+        SUM(CASE WHEN CONVERT(estado_matricula USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CONFIRMADA' THEN 1 ELSE 0 END) AS matriculas_confirmadas,
+        SUM(CASE WHEN CONVERT(estado_matricula USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'PROFORMA' THEN 1 ELSE 0 END) AS proformas_activas
+    FROM vw_reporte_condicion_academica
+")->fetch() ?: [];
+\end{lstlisting}
+
+% ==============================================================================
+\section*{4. Seguridad, Tokens HMAC y Ficha Oficial con QR SVG}
+
+\textbf{Archivos:} \cod{backend/helpers/auth\_middleware.php}, \cod{backend/api/auth/recuperar.php},\\ \cod{backend/api/reportes/generar\_ficha.php}
+
+\subsection*{¿De qué trata y por qué se implementó?}
+\begin{enumerate}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{Hash Bcrypt real y sin puerta trasera:} se reemplazó cualquier clave genérica por \cod{password\_verify()} contra el hash Bcrypt real de \cod{'123456'}.
+  \item \textbf{Tokens HMAC-SHA256 con expiración y revocación:} cada token dura 2 horas (\cod{TOKEN\_TTL\_SECONDS = 7200}), distingue \cod{role} (\cod{estudiante} o \cod{admin}) y al cerrar sesión se guarda su SHA-256 en una lista de revocados para invalidarlo de inmediato.
+  \item \textbf{Recuperación de contraseña en 2 pasos (\cod{recuperar.php}):}
+  \begin{itemize}[leftmargin=14pt, itemsep=2pt]
+    \item \textit{Paso 1:} valida \cod{codigo} + \cod{correo\_institucional} en BD y emite un token temporal firmado válido 15 minutos (\cod{purpose = 'password\_reset'}).
+    \item \textit{Paso 2:} verifica firma, vigencia y pertenencia del token, y guarda el nuevo hash \cod{PASSWORD\_BCRYPT}.
+  \end{itemize}
+  \item \textbf{Ficha Oficial protegida y QR propio (\cod{generar\_ficha.php}):} exige token válido, comprueba que la matrícula pertenezca al estudiante autenticado y esté en estado \cod{CONFIRMADA}, y genera un \textbf{código QR vectorial \cod{<svg>} determinista en PHP puro} a partir del hash SHA-256 (sin depender de APIs externas que puedan caerse en la sustentación).
+\end{enumerate}
+
+% ==============================================================================
+\section*{5. Requisito Obligatorio de Voucher de Pago previo a la Cola}
+
+\textbf{Archivos:} \cod{frontend/src/pages/VoucherPagoPage.jsx}, \cod{backend/api/pago/estado.php},\\ \cod{backend/api/pago/subir\_voucher.php}, \cod{backend/api/auth/login.php}
+
+\subsection*{¿De qué trata y por qué se implementó?}
+Para evitar que un alumno con deuda ocupe turnos en la cola virtual sin haber regularizado su pago, se agregó la validación de \textbf{voucher previo a la cola}:
+\begin{itemize}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{Caso de prueba principal:} \cod{\textbf{2021-119099}} (Especial) inicia con pago \cod{PENDIENTE}. Al hacer login, el backend detecta que no tiene pago \cod{PAGADO}/\cod{EXONERADO} y lo redirige a \cod{/voucher} (\cod{VoucherPagoPage.jsx}). Tampoco puede saltarse la ruta porque \cod{sp\_ingresar\_cola\_virtual} e \cod{ingresar.php} responden \cod{402} si no tiene pago validado.
+  \item \textbf{Ingresantes (\cod{2026-119001}, \cod{2026-119002}):} ya figuran con pago validado en los seeds para que su flujo evalúe únicamente su \textbf{Portafolio de Admisión (4 documentos)}.
+  \item \textbf{Validación en servidor (\cod{subir\_voucher.php}):} verifica tamaño $\le 2\text{ MB}$, extensión \cod{jpg}/\cod{png} y tipo MIME real con \cod{finfo\_file()} + \cod{getimagesize()}, guarda la imagen en \cod{backend/uploads/vouchers/}, registra el pago como \cod{PAGADO} (invocando \cod{sp\_pago\_registrar} si no existía fila previa) y habilita el botón \textbf{``Continuar a Cola Virtual $\rightarrow$''}.
+\end{itemize}
+
+\subsection*{Código clave (\cod{backend/api/auth/login.php})}
+\begin{lstlisting}[language=PHP]
+if ($estudiante['es_ingresante']) {
+    $rutaRedirect = '/portafolio';
+} elseif (!$pagoValidado) {
+    $rutaRedirect = '/voucher';
+} else {
+    $rutaRedirect = '/cola-virtual';
+}
+\end{lstlisting}
+
+% ==============================================================================
+\section*{6. Cola Virtual, Temporizador en 2 Etapas (1 min $\rightarrow$ 5 min) y Concurrencia}
+
+\textbf{Archivos:} \cod{ColaVirtualPage.jsx}, \cod{CountdownTimer.jsx}, \cod{iniciar\_matricula.php}, \cod{ingresar.php},\\ \cod{posicion.php}, \cod{logout.php}
+
+\subsection*{¿Qué se mejoró y por qué?}
+\begin{enumerate}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{Interfaz limpia:} se quitaron elementos repetitivos (``Turno en atención'', ``Espera estimada'' y la barra duplicada), dejando únicamente el círculo \cod{\textbf{TU TURNO N.\textordmasculine{} X \textbullet{} En vivo}}.
+  \item \textbf{Temporizador en 2 etapas:}
+  \begin{itemize}[leftmargin=14pt, itemsep=2pt]
+    \item \textbf{Etapa 1 --- \cod{TURNO\_HABILITADO} (1 minuto / 60 s):} cuando llega el turno del alumno, tiene 60 segundos para hacer clic en \textit{``Ingresar a Selección de Cursos''}. Si no entra a tiempo, libera el puesto para el siguiente.
+    \item \textbf{Etapa 2 --- \cod{EN\_MATRICULA} (5 minutos / 300 s):} al hacer clic, el endpoint \cod{iniciar\_matricula.php} bloquea la fila con \cod{FOR UPDATE} y cambia el estado a \cod{EN\_MATRICULA} con \cod{fecha\_expiracion = NOW() + 300s}.
+  \end{itemize}
+  \item \textbf{Liberación al salir (\cod{logout.php}):} si el estudiante presiona \textbf{``Salir''}, PHP llama a \cod{sp\_cancelar\_reserva\_timeout} (devuelve vacantes temporales) y lo elimina de \cod{cola\_virtual} (si no había finalizado), haciendo avanzar automáticamente al siguiente en espera.
+  \item \textbf{Corrección de condición de carrera (\textit{race condition}):} se aseguró en React que el sondeo cada 5 s no corra en paralelo antes de registrar al usuario (\cod{registrado = true} + \cod{ingresandoRef}), y en PHP la limpieza de vencidos marca \cod{EXPIRADO} de forma \textbf{atómica} (\cod{rowCount() > 0}) solo si la fila sigue expirada, evitando que dos peticiones simultáneas anulen un turno recién asignado.
+\end{enumerate}
+
+\subsection*{Código clave (\cod{iniciar\_matricula.php} y \cod{posicion.php})}
+\begin{lstlisting}[language=PHP]
+// iniciar_matricula.php: transición atómica 1 min -> 5 min al entrar al panel de cursos
+$pdo->beginTransaction();
+
+$stmt = $pdo->prepare("
+    SELECT id_cola, estado_turno, fecha_expiracion,
+           TIMESTAMPDIFF(SECOND, NOW(), fecha_expiracion) AS segundos_restantes
+    FROM cola_virtual
+    WHERE id_estudiante = ?
+    FOR UPDATE
+");
+$stmt->execute([$estudiante['id_estudiante']]);
+$cola = $stmt->fetch();
+
+if ($cola['estado_turno'] === 'TURNO_HABILITADO' || $cola['fecha_expiracion'] === null) {
+    $stmtUpd = $pdo->prepare("
+        UPDATE cola_virtual
+        SET estado_turno = 'EN_MATRICULA',
+            fecha_inicio_turno = NOW(),
+            fecha_expiracion = DATE_ADD(NOW(), INTERVAL 300 SECOND)
+        WHERE id_cola = ?
+    ");
+    $stmtUpd->execute([$cola['id_cola']]);
+    $pdo->commit();
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=PHP]
+// posicion.php / ingresar.php: expiración atómica para evitar race condition
+$stmtMarkExp = $pdo->prepare("
+    UPDATE cola_virtual
+    SET estado_turno = 'EXPIRADO'
+    WHERE id_cola = ?
+      AND estado_turno IN ('TURNO_HABILITADO', 'EN_MATRICULA')
+      AND fecha_expiracion IS NOT NULL
+      AND fecha_expiracion <= NOW()
+");
+$stmtMarkExp->execute([(int)$row['id_cola']]);
+if ($stmtMarkExp->rowCount() > 0) {
+    $stmtCancel->execute([':id_est' => (int)$row['id_estudiante']]);
+    $stmtCancel->closeCursor();
+}
+\end{lstlisting}
+
+% ==============================================================================
+\section*{7. Preguntas Clave de Sustentación (Respuestas Rápidas)}
+
+\begin{enumerate}[leftmargin=18pt, itemsep=5pt, topsep=4pt]
+  \item \textbf{``¿Cómo garantizas que no usaste un ORM?''}\\
+  \textit{Respuesta:} En \cod{backend/config/database.php} usamos una única clase \cod{Database} con \textbf{PDO nativo en PHP 8}, \cod{PDO::ATTR\_EMULATE\_PREPARES => false} y llamadas directas \cod{CALL sp\_...()} y \cod{SELECT ... FROM vw\_...}, sin Composer, Laravel, Eloquent ni Doctrine.
+
+  \item \textbf{``¿Qué pasa si dos alumnos hacen clic a la vez en la última vacante de un curso?''}\\
+  \textit{Respuesta:} El procedimiento \cod{sp\_matricular\_curso} abre una transacción y ejecuta \cod{SELECT ... FROM seccion WHERE id\_seccion = ? FOR UPDATE}. Eso crea un \textbf{bloqueo pesimista a nivel de fila} en InnoDB: el primero descuenta la vacante y cierra la sección (\cod{vacantes\_disponibles = 0}), y el segundo al leer ve \cod{0} y recibe error \cod{409} sin generar sobrecupo.
+
+  \item \textbf{``¿Para qué sirve la tabla \cod{auditoria\_matricula} si nadie hace INSERT desde PHP?''}\\
+  \textit{Respuesta:} Se alimenta automáticamente mediante los \textbf{2 triggers \cod{AFTER INSERT} y \cod{AFTER UPDATE}} sobre \cod{matricula}. Registra apertura de proforma, cambios de créditos, confirmaciones, cancelaciones por timeout y anulaciones, dando trazabilidad completa sin recargar el backend.
+
+  \item \textbf{``¿Cómo aseguras que un alumno no altere su matrícula después de confirmar?''}\\
+  \textit{Respuesta:} En dos capas: \cod{sp\_confirmar\_matricula} cambia \cod{es\_editable = FALSE} y \cod{estado = 'CONFIRMADA'}, y los \textbf{3 triggers de inmutabilidad} (\cod{trg\_matricula\_bloquear\_edicion}, \cod{trg\_detalle\_proteger\_confirmada\_ins}, \cod{trg\_detalle\_proteger\_confirmada\_del}) lanzan \cod{SIGNAL SQLSTATE '45000'} si alguien intenta hacer \cod{UPDATE}, \cod{INSERT} o \cod{DELETE} incluso directamente desde MySQL.
+
+  \item \textbf{``¿Por qué los reportes estadísticos solo los ve el administrador?''}\\
+  \textit{Respuesta:} Porque las \textbf{6 vistas \cod{vw\_reporte\_*}} consolidan recaudación económica, ocupación global y estado académico de todos los estudiantes; por privacidad y separación de roles, \cod{estadisticas.php} valida \cod{verificar\_token\_admin()} y solo el usuario \cod{ADMIN} puede consultarlos.
+
+  \item \textbf{``¿Cómo funciona la cola virtual y el doble temporizador?''}\\
+  \textit{Respuesta:} Solo entra a seleccionar cursos quien está en el puesto 1. Al activarse su turno tiene \textbf{1 minuto (\cod{TURNO\_HABILITADO})} para ingresar al portal; al hacer clic pasa a \cod{EN\_MATRICULA} con \textbf{5 minutos (300 s)}. Si vence cualquiera de los dos tiempos o cierra sesión, \cod{sp\_cancelar\_reserva\_timeout} devuelve sus vacantes reservadas y libera el lugar para el siguiente en espera.
+\end{enumerate}
+
+\end{document}
